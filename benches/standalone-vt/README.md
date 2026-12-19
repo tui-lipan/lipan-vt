@@ -26,6 +26,51 @@ to compare against it. Background load was uncontrolled. The [recordings](corpus
 are from the same commit, with capture commands in adjacent TOML files.
 The synthetic cases follow [Rio's workloads](https://github.com/raphamorim/rio/tree/main/rio-vt/benches).
 
+## Changing development streams
+
+[history.py](history.py) runs 15 additional cases separately from the historical
+ranking. Build all engines from the repository root on Linux with Rust,
+Python 3, Zig, `taskset` and readable `/proc/self/smaps_rollup`.
+
+```sh
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --locked --release --manifest-path benches/standalone-vt/Cargo.toml
+python3 benches/standalone-vt/history.py --cpu 6 --rotations 5 --out-dir target/history
+```
+
+Use `--lipan-only` for development runs. To include a reference, build
+`bench-lipan` in a separate checkout with this same benchmark harness and pass
+`--baseline /absolute/path/to/bench-lipan`. To inspect just one input, run
+`target/release/bench-lipan history compiler variable63`.
+
+| Input | What changes across rows |
+| --- | --- |
+| `timestamp` | ISO timestamp advances 137 ms with a fixed log message |
+| `compiler` | File path, coordinates and variable name around a colored warning |
+| `markdown` | Streamed agent-style headings, lists, Unicode prose and fenced Rust examples |
+| `localized` | A three-digit progress field in an otherwise identical line |
+| `unique` | 80 pseudorandom hex digits with a distinct first word on every row |
+
+Each fresh process feeds 150,000 CRLF records to a 120×40 terminal with
+a 50,000-row history limit. Records fit on one row. Input comes in 1,000-row
+batches with fixed reads of 64 or 4,096 bytes or seeded 1–63 byte fragments
+(`variable63`, xorshift64 seed 56789123). Each batch ends with a possibly
+shorter read. Generation and chunk selection happen outside the timer.
+
+`history-raw.tsv` records each rotation. `history-summary.tsv` gives the
+median total throughput, throughput over the last 100,000 records, and
+process PSS and RSS increases in KiB. Memory is sampled after warming the
+generation buffers and again after all writes, before text extraction or
+any idle compression. Compare history lengths alongside memory because
+Ghostty can evict several rows together. `history-environment.json` records
+the host and engine metadata. Identify the reference revision separately.
+
+Each trial checks cursor position and every retained line against a
+plain-text version of the generator, ignoring trailing whitespace. All
+engines and read schedules must agree on the final 49,000 lines. These
+checks cover text retention and ordering. The existing viewport tests
+cover colors and attributes.
+
 ## Historical four-engine results
 
 The following data describe the earlier 0.1.1 release at tui-lipan commit

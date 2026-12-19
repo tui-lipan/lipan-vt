@@ -87,7 +87,7 @@ pub fn run_cli<E: VtEngine>() {
 
     if args.is_empty() {
         eprintln!(
-            "usage: {} <info|fixed|variable|app-single|app-sustained|latency|memory|resize|observe> ...",
+            "usage: {} <info|fixed|variable|app-single|app-sustained|latency|memory|history|resize|observe> ...",
             E::NAME
         );
         std::process::exit(2);
@@ -123,6 +123,7 @@ pub fn run_cli<E: VtEngine>() {
         "latency" => {
             run_latency::<E>(&args[1]);
         }
+        "history" => crate::history::run::<E>(&args[1], &args[2]),
         "memory" => {
             run_memory::<E>(&args[1]);
         }

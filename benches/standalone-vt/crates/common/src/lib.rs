@@ -1,5 +1,6 @@
 pub mod canonical;
 pub mod expected;
+mod history;
 pub mod metrics;
 pub mod runner;
 pub mod workloads;

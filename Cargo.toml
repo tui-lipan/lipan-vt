@@ -7,7 +7,7 @@ license = "MPL-2.0"
 description = "Rust VT terminal emulator with Unicode graphemes, styled cells and compact scrollback"
 repository = "https://github.com/tui-lipan/lipan-vt"
 readme = "README.md"
-include = ["src/**", "tests/**", "examples/**", "LICENSE", "NOTICE.md", "README.md"]
+include = ["/src/**", "/tests/**", "/examples/**", "/LICENSE", "/NOTICE.md", "/README.md"]
 keywords = ["terminal", "vt", "ansi", "emulator"]
 categories = ["command-line-interface", "parser-implementations"]
 

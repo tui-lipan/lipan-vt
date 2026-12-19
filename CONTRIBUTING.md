@@ -24,7 +24,10 @@ Contributions use MPL-2.0. Describe breaking changes and migration steps.
 Maintain the version in Cargo.toml independently of tui-lipan. Update the
 lockfiles in the root, benchmark, browser, qualification and fuzz packages after a bump.
 Run `cargo publish --locked --dry-run` and review the package contents.
-A maintainer configures the crates-io environment with a scoped
-CARGO_REGISTRY_TOKEN and restricts deployment to reviewed version tags.
-Pushing a matching vX.Y.Z tag runs CI, publishes the crate and creates a GitHub
-release. Update dependent projects after the version becomes available.
+After CI passes, publish from the clean release commit with
+`cargo publish --locked` and push the matching vX.Y.Z tag. The release job
+checks the registry archive's commit and clean state before creating a
+GitHub release. For automated publishing, configure a scoped
+`CARGO_REGISTRY_TOKEN` in the crates-io environment and restrict deployment
+to reviewed version tags. The job uses it if the package is absent.
+Update dependent projects after the version becomes available.

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lipan-vt · WebAssembly</title>
+<style>
+  body { margin: 8vh auto; padding: 0 1rem; max-width: 40rem; font: 1rem/1.5 system-ui; color: #182b36; background: #f5f4ed }
+  h1 { font: bold 2rem monospace; letter-spacing: -.05em }
+  form, label { display: flex; gap: .6rem; align-items: center }
+  input, button { font: inherit; padding: .5rem; border: 1px solid #87979c; border-radius: .35rem }
+  input { flex: 1; min-width: 0; accent-color: #16665b }
+  button { color: white; background: #16665b; cursor: pointer }
+  pre { background: #132431; color: #b7ffe0; font: 1rem/1.6 monospace; padding: 1rem; border-radius: .5rem; overflow-x: auto }
+  code { color: #843218 }
+</style>
+<main>
+  <h1>lipan-vt</h1>
+  <p>Send text to a terminal running in WebAssembly. Each line ends with
+     a cursor position query. Resize the grid to see the text reflow.</p>
+  <label>Columns <input type="range" min="12" max="60" value="44" id="width"><output id="count"></output></label>
+  <pre id="grid" aria-label="Terminal text">Loading…</pre>
+  <form>
+    <input id="line" aria-label="Line of text" maxlength="512" value="Hello from 東京">
+    <button disabled>Send line</button>
+  </form>
+  <p>Device reply <code id="reply"></code></p>
+</main>
+<script type="module">
+  import init, { Terminal } from "./pkg/lipan_vt_web.js";
+  await init();
+  const select = (s) => document.querySelector(s);
+  const width = select("#width");
+  const rows = 8;
+  const vt = new Terminal(rows, width.valueAsNumber);
+  function render() {
+    select("#grid").textContent = vt.screen();
+    select("#count").value = width.value;
+  }
+  function send(text) {
+    const bytes = new TextEncoder().encode(text + "\x1b[6n");
+    const reply = vt.feed(bytes);
+    select("#reply").textContent = new TextDecoder().decode(reply).replaceAll("\x1b", "ESC ");
+    render();
+  }
+  width.oninput = () => {
+    vt.resize(rows, width.valueAsNumber);
+    send("");
+  };
+  select("form").onsubmit = (event) => {
+    event.preventDefault();
+    send("\r\n" + select("#line").value);
+  };
+  select("button").disabled = false;
+  send("Compiling...\r\x1b[2KBuild complete ✓");
+</script>
+</html>

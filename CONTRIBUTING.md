@@ -22,7 +22,7 @@ Contributions use MPL-2.0. Describe breaking changes and migration steps.
 ## Releases
 
 Maintain the version in Cargo.toml independently of tui-lipan. Update the
-lockfiles in the root, benchmark, qualification and fuzz packages after a bump.
+lockfiles in the root, benchmark, browser, qualification and fuzz packages after a bump.
 Run `cargo publish --locked --dry-run` and review the package contents.
 A maintainer configures the crates-io environment with a scoped
 CARGO_REGISTRY_TOKEN and restricts deployment to reviewed version tags.

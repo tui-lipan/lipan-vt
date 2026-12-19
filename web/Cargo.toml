@@ -1,0 +1,16 @@
+[package]
+name = "lipan-vt-web"
+version = "0.1.0"
+license = "MPL-2.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lipan-vt = { path = ".." }
+wasm-bindgen = "=0.2.130"

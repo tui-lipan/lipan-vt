@@ -1,0 +1,31 @@
+case	unit	baseline_median	candidate_median	median_paired_change_percent	better	pairs
+fixed mixed 64	MiB/s	395.76	395.52	-1.4	2	7
+fixed nvim 4096	MiB/s	559.68	518.11	-8.2	0	7
+fixed btop 4096	MiB/s	364.04	365.29	+0.3	4	7
+fixed cjk 4096	MiB/s	1152.14	1151.18	+0.4	5	7
+fixed emoji 4096	MiB/s	187.96	188.33	+2.4	4	7
+fixed unique 64	MiB/s	443.94	451.38	+1.0	5	7
+fixed cjk 64	MiB/s	403.36	405.84	+0.8	5	7
+fixed plain 512	MiB/s	2184.45	2111.41	-2.4	0	7
+fixed mixed 16	MiB/s	375.18	367.93	-2.1	1	7
+fixed mixed 512	MiB/s	422.68	422.28	-0.9	3	7
+fixed bare 16	MiB/s	314.36	316.59	+0.1	4	7
+fixed changing-lines 64	MiB/s	1327.00	1249.08	-5.6	0	7
+fixed changing-lines 4096	MiB/s	2031.12	1931.75	-4.3	0	7
+fixed random-rgb 4096	MiB/s	599.88	611.99	+1.3	6	7
+variable nvim 15 12814901	MiB/s	247.78	233.96	-5.1	0	7
+variable btop 8191 56789123	MiB/s	356.05	357.26	+0.3	4	7
+variable mixed 15 12814901	MiB/s	203.92	201.32	+0.5	4	7
+variable cjk 31 56789123	MiB/s	205.34	207.70	+1.0	6	7
+variable cjk 15 12814901	MiB/s	142.01	143.48	+1.0	6	7
+variable cjk 63 12814901	MiB/s	255.51	256.40	+0.1	4	7
+app-single cargo	us	0.96	0.96	+0.0	3	7
+app-sustained btop	MiB/s	381.38	386.06	+1.4	6	7
+app-single git	us	3.36	3.41	+0.9	0	7
+app-sustained git	MiB/s	416.52	416.52	-0.5	3	7
+observe damage-cursor-only	ns	53.10	52.62	-1.3	6	7
+observe damage-single-char	ns	47.36	47.76	-0.2	4	7
+observe damage-status-row	ns	421.94	427.92	+2.4	2	7
+observe damage-scroll-region	ns	11333.29	11592.79	+2.2	1	7
+observe damage-full-repaint	ns	14338.62	14372.37	+0.3	0	7
+latency lat-ascii-1b	ns/write	12.92	13.06	+0.4	2	7

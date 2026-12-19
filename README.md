@@ -7,12 +7,11 @@ and use no external terminal emulator or VT parser.
 
 ## Getting started
 
-Use Rust 1.96 or later. To try the 0.2 API before its registry release,
-add the tested revision to your Cargo manifest.
+Use Rust 1.96 or later. Add the crate to your Cargo manifest.
 
 ```toml
 [dependencies]
-lipan-vt = { git = "https://github.com/tui-lipan/lipan-vt", rev = "19ba349183c4c34cb2eacdd2591bc06a4a6d348c" }
+lipan-vt = "0.2.0"
 ```
 
 A single terminal retains incomplete sequences between calls.
@@ -75,7 +74,7 @@ The [four-engine benchmark](https://github.com/tui-lipan/lipan-vt/tree/main/benc
 runs lipan-vt, alacritty_terminal, libghostty-vt and rio-vt in separate release
 executables. It measures the engine directly, without PTY transport or rendering.
 
-Read the [native parser measurements](https://github.com/tui-lipan/lipan-vt/tree/main/docs/experiments/native-parser)
+Read the [0.2.0 measurements](https://github.com/tui-lipan/lipan-vt/tree/main/docs/experiments/development-workloads)
 for paired throughput, latency, memory and cases where another engine leads.
 The [experiment log](https://github.com/tui-lipan/lipan-vt/tree/main/docs/experiments)
 covers previous builds, regressions and rejected optimizations.

@@ -1,5 +1,18 @@
 # Rozi integration on Linux
 
+## Release candidate
+
+We repeated the checks below with Rozi and Rozi Desktop at the same 0.4.0
+revision, tui-lipan eae46b6b and lipan-vt 55e6658. For this run, patch the
+framework's Git source for lipan-vt to the local candidate in both scratch
+workspaces. Verify one 0.2.0 package per lockfile. Both builds and the session
+scrollback test passed. The captured software-rendered Desktop frame showed
+Japanese text, accented characters and a globe. Neovim reached line 801.
+All 1,024 primary records returned in order followed by the expected marker.
+This exercises a Linux PTY and headless Sway. It does not measure GPU latency.
+
+## Earlier check and reproduction
+
 Tested tui-lipan `40bdb4fc431255a7ba204295ed429383b3a868df` (lipan-vt 0.2.0)
 with Rozi and Rozi Desktop 0.4.0 at `2e163b7ffd3ba53532c06f8ec49d407b06e97ff5`.
 The CLI and Desktop lockfiles each resolved one Git dependency at

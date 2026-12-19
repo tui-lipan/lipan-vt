@@ -1,0 +1,29 @@
+case	unit	baseline_median	candidate_median	median_paired_change_percent	better	pairs
+fixed mixed 64	MiB/s	401.39	387.14	-2.8	6	21
+fixed nvim 4096	MiB/s	553.88	567.58	+2.3	21	21
+fixed cjk 4096	MiB/s	956.39	1118.11	+17.1	21	21
+fixed emoji 4096	MiB/s	190.53	201.05	+4.7	20	21
+fixed em 65536	MiB/s	2821.56	2843.38	+0.9	15	21
+fixed em 9999999	MiB/s	30844.62	30673.84	-0.6	6	21
+fixed cjk 64	MiB/s	194.13	418.54	+116.0	21	21
+fixed plain 256	MiB/s	1560.09	1915.03	+23.5	21	21
+fixed plain 1024	MiB/s	1661.63	2290.85	+37.4	21	21
+fixed mixed 16	MiB/s	372.78	382.03	+2.5	13	21
+fixed mixed 256	MiB/s	401.22	402.41	+1.8	13	21
+fixed mixed 512	MiB/s	421.20	413.97	-0.7	10	21
+fixed bare 16	MiB/s	313.00	325.13	+3.8	18	21
+fixed changing-lines 64	MiB/s	1297.88	1334.65	+2.8	21	21
+fixed changing-lines 4096	MiB/s	1890.02	2040.07	+8.9	21	21
+variable nvim 8191 56789123	MiB/s	554.01	568.58	+2.6	20	21
+variable nvim 15 12814901	MiB/s	245.54	246.92	+0.8	15	21
+variable mixed 15 12814901	MiB/s	204.01	203.87	+0.7	13	21
+variable cjk 31 56789123	MiB/s	138.29	213.27	+53.9	21	21
+app-single git	us	3.77	3.36	-11.1	21	21
+resize resize-styled-10k	ms/narrow	1.51	1.46	-0.7	11	21
+resize resize-styled-50k-full	ms/narrow	12.03	12.17	-0.1	11	21
+observe viewport-full	ns	12896.41	12972.10	+0.6	7	21
+observe damage-cursor-only	ns	81.88	53.22	-34.9	21	21
+observe damage-single-char	ns	46.62	43.44	-6.6	21	21
+observe damage-status-row	ns	412.14	419.43	+1.8	3	21
+observe damage-scroll-region	ns	11140.93	11134.05	-0.0	11	21
+observe damage-full-repaint	ns	14196.60	14058.49	-1.0	21	21

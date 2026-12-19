@@ -1,5 +1,8 @@
 # Engine qualification
 
+The [0.2.0 qualification](development-workloads/) adds five development
+streams with changing content, active memory, rollover and fresh comparisons.
+
 See the [follow-up on the 15 remaining workloads](remaining-gaps/) for profiles,
 paired regression checks and the next four-engine run.
 

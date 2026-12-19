@@ -1,0 +1,1 @@
+cases='^fixed (changing-lines (64|4096)|plain (256|1024)|cjk (64|4096)|em (65536|9999999)|mixed (16|64|256|512)|emoji 4096|bare 16|nvim 4096)$|^variable (nvim (15|8191)|mixed 15|cjk 31) |^observe (damage-.*|viewport-full)|^resize resize-styled|^app-single git'

@@ -1,0 +1,62 @@
+{
+  "timestamp_utc": "2026-12-19T23:31:05.304507+00:00",
+  "git_head": "f78bac2a19da62d1d8b321eec36f418fe2e495f4",
+  "git_branch": "qualification/development-workloads",
+  "os": "Linux-7.3.6-17-omarchy-x86_64-with-glibc2.44",
+  "kernel": "Linux 7.3.6-17-omarchy #1 SMP PREEMPT_DYNAMIC Wed, 09 Dec 2026 04:34:39 +0000 x86_64",
+  "cpu_model": "AMD Ryzen 7 9700X 8-Core Processor",
+  "logical_cpus": 16,
+  "pinned_cpu": 7,
+  "pinned_cpu_smt_siblings": "7,15",
+  "scaling_governor": "performance",
+  "cpu_boost": "1",
+  "loadavg_start": [
+    4.5029296875,
+    4.009765625,
+    3.05615234375
+  ],
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+  "cargo": "cargo 1.96.1 (356927216 2026-06-26)",
+  "zig": "0.17.1",
+  "rustflags": "",
+  "ghostty_vt_optimize": "ReleaseFast (default)",
+  "ghostty_vt_cpu": "baseline (default)",
+  "engines": {
+    "lipan-vt": {
+      "engine": "lipan-vt",
+      "version": "local",
+      "idle_compress": "false",
+      "supports_mode_2027": "true"
+    },
+    "alacritty_terminal": {
+      "engine": "alacritty_terminal",
+      "version": "0.26.0",
+      "idle_compress": "false",
+      "supports_mode_2027": "false"
+    },
+    "libghostty-vt": {
+      "engine": "libghostty-vt",
+      "version": "1.0.2",
+      "idle_compress": "true",
+      "supports_mode_2027": "true"
+    },
+    "rio-vt": {
+      "engine": "rio-vt",
+      "version": "0.5.32",
+      "idle_compress": "false",
+      "supports_mode_2027": "true"
+    },
+    "baseline": {
+      "engine": "lipan-vt",
+      "version": "local",
+      "idle_compress": "false",
+      "supports_mode_2027": "true"
+    }
+  },
+  "rotations": 7,
+  "loadavg_end": [
+    3.587890625,
+    3.83251953125,
+    3.0263671875
+  ]
+}

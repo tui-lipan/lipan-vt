@@ -733,3 +733,41 @@ fn rollover_keeps_row_order_when_a_repeated_line_matches_the_oldest_patch() {
         assert!(grid.line(0).iter().all(|cell| *cell == Cell::default()));
     }
 }
+
+#[test]
+fn rollover_archives_changing_text_and_keeps_sparse_patches() {
+    let mut grid = Grid::new(1, 64, 2);
+    let mut expected = VecDeque::new();
+    for (i, label) in [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa111",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb222",
+        "cccccccccccccccccccccccccccccccc333",
+        "different length",
+        "dddddddddddddddddddddddddddddddd444",
+        "dddddddddddddddddddddddddddddddd445",
+        "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee555   ",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let row = grid.live.front_mut().unwrap();
+        assert!(row.print_cached(0, label.as_bytes(), &Cell::default()));
+        expected.push_back(row.view().to_vec());
+        if expected.len() > 2 {
+            expected.pop_front();
+        }
+        assert_eq!(
+            grid.scroll_up(0, 1, 1, &Cell::default()),
+            usize::from(i >= 2)
+        );
+        for (index, cells) in expected.iter().enumerate() {
+            assert_eq!(grid.row(index).as_ref(), cells, "row {index} after {i}");
+        }
+        if i == 5 {
+            assert!(matches!(
+                grid.history.back().unwrap().data,
+                Content::Patch { .. }
+            ));
+        }
+    }
+}

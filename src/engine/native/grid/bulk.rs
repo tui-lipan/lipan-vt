@@ -944,7 +944,7 @@ impl Grid {
 impl Saved {
     // Overwrite a recycled slot in place. Its buffers keep their position
     // in memory, which follows history order once the limit is reached.
-    fn fill(&mut self, text: &str, runs: &[Run], used: u16, wrapped: bool) {
+    pub(super) fn fill(&mut self, text: &str, runs: &[Run], used: u16, wrapped: bool) {
         self.used = used;
         self.wrapped = wrapped;
         if !matches!(self.data, Content::Full(_)) {
@@ -968,6 +968,10 @@ impl Saved {
         }
     }
 
+    pub(super) fn differences(a: &[u8; 32], b: &[u8; 32]) -> usize {
+        usize::from(a.iter().zip(b).fold(0u8, |n, (a, b)| n + u8::from(a != b)))
+    }
+
     fn patch_ascii(&mut self, text: &str, runs: &[Run], wrapped: bool) -> Option<Self> {
         let base = self.base()?;
         // One scalar per used column, so equal byte and column counts
@@ -989,8 +993,8 @@ impl Saved {
         // Reject unrelated rows before searching for individual edits.
         let mut i = 0;
         for (a, b) in old.as_chunks::<32>().0.iter().zip(new.as_chunks::<32>().0) {
-            let count = a.iter().zip(b).fold(0u8, |n, (a, b)| n + u8::from(a != b));
-            if usize::from(count) > edits.columns.len() {
+            let count = Self::differences(a, b);
+            if count > edits.columns.len() {
                 return None;
             }
             if count != 0 {

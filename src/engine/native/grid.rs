@@ -1501,42 +1501,73 @@ impl Grid {
         saved
     }
 
-    // When the oldest retained row is an unedited patch identical to the
-    // next live row, rotate both rings without constructing a new patch.
-    // Compare the cached bytes directly to avoid revalidating ASCII.
+    // On a full-screen scroll, rotate the live ring without moving the
+    // outgoing line through a temporary. Keep an identical unedited
+    // patch or refill the oldest record in place for changing logs.
     #[inline]
-    fn recycle_identical(&mut self, blank: &Cell) -> bool {
-        let Some(Saved {
-            data: Content::Patch { base, edits },
-            used,
-            wrapped: false,
-        }) = self.history.front()
-        else {
+    fn recycle_plain(&mut self, blank: &Cell) -> bool {
+        let Some(oldest) = self.history.front() else {
             return false;
         };
-        if edits.columns[0] != u16::MAX || !base.runs.is_empty() {
-            return false;
-        }
         let Some(row) = self.live.front_mut() else {
             return false;
         };
         let Some(cached) = &row.cached else {
             return false;
         };
-        if row.wrapped
-            || !cached.runs.is_empty()
-            || usize::from(*used) != cached.used
-            || base.text.as_bytes() != cached.text.bytes()
-        {
+        if row.wrapped || !cached.runs.is_empty() {
             return false;
         }
-        let width = *used;
+        match &oldest.data {
+            Content::Patch { base, edits }
+                if !oldest.wrapped
+                    && edits.columns[0] == u16::MAX
+                    && base.runs.is_empty()
+                    && usize::from(oldest.used) == cached.used
+                    && base.text.as_bytes() == cached.text.bytes() => {}
+            Content::Full(_) => {
+                if !Self::overwrite_unrelated(&mut self.history, cached) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+        let width = cached.used as u16;
         row.erase(blank);
         self.live.rotate_left(1);
         self.predictor = None;
         self.history.rotate_left(1);
         self.prefix.len = self.prefix.len.saturating_sub(1);
         self.extend_prefix(self.history.len() - 1, width, false);
+        true
+    }
+
+    // Only skip patch construction if a different width or a changing
+    // prefix rules out a patch. Trailing spaces need normal trimming.
+    #[inline(never)]
+    fn overwrite_unrelated(history: &mut VecDeque<Saved>, cached: &Cached) -> bool {
+        let bytes = cached.text.bytes();
+        if bytes.len() != cached.used || bytes.last() == Some(&b' ') {
+            return false;
+        }
+        let Some(previous) = history.back() else {
+            return false;
+        };
+        if usize::from(previous.used) == cached.used {
+            let Some(base) = previous.base() else {
+                return false;
+            };
+            let (Some(a), Some(b)) = (
+                base.text.as_bytes().first_chunk::<32>(),
+                bytes.first_chunk::<32>(),
+            ) else {
+                return false;
+            };
+            if Saved::differences(a, b) <= NO_EDITS.columns.len() {
+                return false;
+            }
+        }
+        history[0].fill(cached.text.text(), &[], cached.used as u16, false);
         true
     }
 
@@ -1561,9 +1592,7 @@ impl Grid {
         }
         let evicted = (self.history.len() + count).saturating_sub(self.limit);
         for _ in 0..count {
-            if bottom == self.rows
-                && self.history.len() == self.limit
-                && self.recycle_identical(blank)
+            if bottom == self.rows && self.history.len() == self.limit && self.recycle_plain(blank)
             {
                 continue;
             }

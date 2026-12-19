@@ -308,7 +308,6 @@ impl BoundedParser {
 
     // A cut scalar followed by another cut scalar is common on tiny
     // reads. Keep that suffix in the same buffer for the next read.
-    #[inline(never)]
     fn printable_prefix(state: &mut super::State, buffer: &[u8]) -> Option<usize> {
         // A short read often continues the same run of ideographs.
         // Leave an incomplete final scalar in the ordinary stash.
@@ -542,18 +541,12 @@ impl BoundedParser {
                         .iter()
                         .position(|&b| b < 32 || b == 127)
                         .map_or(bytes.len(), |pos| count + pos);
-                    // Keep the printable prefix of a truncated read. Hand
-                    // the entire remaining tail to the decoder once, even on an
-                    // invalid byte followed by another long printable run.
-                    let text = match str::from_utf8(&bytes[..end]) {
-                        Ok(text) => text,
-                        Err(err) => {
-                            let Ok(prefix) = str::from_utf8(&bytes[..err.valid_up_to()]) else {
-                                return bytes;
-                            };
-                            prefix
-                        }
+                    // Validate once. Print the complete prefix and leave any
+                    // malformed or cut scalar for the streaming decoder.
+                    let Some(chunk) = bytes[..end].utf8_chunks().next() else {
+                        return bytes;
                     };
+                    let text = chunk.valid();
                     // C1 controls must reach the decoder's execute callback.
                     if text.as_bytes().contains(&0xc2) && text.chars().any(char::is_control) {
                         return bytes;

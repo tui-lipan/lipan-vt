@@ -709,7 +709,10 @@ impl TerminalEngine for NativeEngine {
         let ground = self.in_ground();
         if ground && matches!(bytes, [32..=126]) {
             self.state.print_ascii(bytes);
-        } else if ground && let Some(runs) = parser::short_ascii(bytes, &mut [0; 16]) {
+        } else if ground
+            && bytes.len() >= 16
+            && let Some(runs) = parser::short_ascii(bytes, &mut [0; 16])
+        {
             let s = &mut self.state;
             debug_assert!(!s.dcs.has_pending());
             for &len in runs {
@@ -743,9 +746,7 @@ impl TerminalEngine for NativeEngine {
             if bytes.len() <= 128
                 && !self.state.sync
                 && self.parser.in_ground()
-                && (bytes.len() < 16
-                    || bytes.is_ascii()
-                    || (bytes.len() <= parser::STASH && !bytes.contains(&0x1b)))
+                && (bytes.len() <= parser::STASH || bytes.is_ascii())
             {
                 bytes = self.parser.short_prefix(&mut self.state, bytes);
             }

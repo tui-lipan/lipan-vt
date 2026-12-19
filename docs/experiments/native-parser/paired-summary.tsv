@@ -1,0 +1,114 @@
+case	unit	baseline	candidate
+fixed plain 64	MiB/s	1275.27	1282.94
+fixed mixed 64	MiB/s	409.46	369.16
+fixed nvim 4096	MiB/s	552.14	557.33
+fixed btop 4096	MiB/s	325.73	324.74
+fixed sync 4096	MiB/s	1895.24	1886.21
+fixed raw 4096	MiB/s	2077.78	2072.92
+fixed cjk 4096	MiB/s	1012.95	1166.63
+fixed emoji 4096	MiB/s	192.62	190.05
+fixed plain 65536	MiB/s	12921.96	13636.02
+fixed mixed 65536	MiB/s	2432.74	2395.05
+fixed em 65536	MiB/s	2791.59	2689.97
+fixed plain 9999999	MiB/s	43046.11	43199.53
+fixed mixed 9999999	MiB/s	23075.41	23574.05
+fixed sync 9999999	MiB/s	1894.46	1949.03
+fixed two 9999999	MiB/s	25311.20	25419.11
+fixed bare 9999999	MiB/s	31456.98	31633.86
+fixed unique 9999999	MiB/s	719.19	792.09
+fixed latin 9999999	MiB/s	3474.71	3427.52
+fixed cyr 9999999	MiB/s	4175.19	4206.07
+fixed east 9999999	MiB/s	3987.53	3998.15
+fixed em 9999999	MiB/s	30030.43	29806.21
+fixed plain 32	MiB/s	1043.59	1034.81
+fixed plain 128	MiB/s	1421.40	1395.59
+fixed plain 4096	MiB/s	2281.95	2283.39
+fixed nvim 127	MiB/s	488.75	495.39
+fixed nvim 1024	MiB/s	520.04	532.34
+fixed nvim 65536	MiB/s	560.20	563.92
+fixed unique 64	MiB/s	417.79	433.14
+fixed unique 4096	MiB/s	702.88	768.16
+fixed mixed 4096	MiB/s	487.88	489.21
+fixed cjk 64	MiB/s	186.71	336.26
+fixed emoji 64	MiB/s	149.52	153.99
+fixed plain 16	MiB/s	759.88	746.64
+fixed plain 256	MiB/s	1538.54	1525.09
+fixed plain 512	MiB/s	1308.14	1676.24
+fixed plain 1024	MiB/s	1597.04	1717.06
+fixed plain 2048	MiB/s	1879.93	1877.50
+fixed mixed 16	MiB/s	366.62	347.32
+fixed mixed 128	MiB/s	378.36	410.11
+fixed mixed 256	MiB/s	403.66	410.63
+fixed mixed 512	MiB/s	403.58	408.48
+fixed mixed 1024	MiB/s	347.22	355.10
+fixed mixed 2048	MiB/s	372.67	380.29
+fixed nvim 64	MiB/s	471.38	480.30
+fixed nvim 256	MiB/s	499.51	493.15
+fixed emoji 256	MiB/s	159.88	160.42
+fixed emoji 1024	MiB/s	179.36	187.17
+fixed mixed 8	MiB/s	309.43	312.77
+fixed nvim 16	MiB/s	400.95	399.01
+fixed bare 16	MiB/s	309.62	301.42
+fixed plain 192	MiB/s	1471.98	1478.30
+fixed plain 384	MiB/s	1606.81	1612.19
+fixed changing-lines 64	MiB/s	1266.22	1266.05
+fixed changing-lines 4096	MiB/s	1865.20	1835.66
+fixed random-rgb 4096	MiB/s	570.58	586.33
+fixed nvim-once 4096	MiB/s	241.92	262.81
+variable nvim 31 56789123	MiB/s	311.63	307.87
+variable nvim 8191 56789123	MiB/s	548.30	555.66
+variable nvim 15 12814901	MiB/s	243.64	239.53
+variable nvim 63 12814901	MiB/s	370.69	376.40
+variable btop 31 56789123	MiB/s	241.50	240.58
+variable btop 8191 56789123	MiB/s	328.20	325.41
+variable btop 15 12814901	MiB/s	197.38	195.38
+variable btop 63 12814901	MiB/s	274.70	279.27
+variable mixed 31 56789123	MiB/s	228.60	226.81
+variable mixed 8191 56789123	MiB/s	502.40	495.05
+variable mixed 15 12814901	MiB/s	205.89	200.46
+variable mixed 63 12814901	MiB/s	269.21	269.89
+variable plain 31 56789123	MiB/s	469.85	475.71
+variable plain 8191 56789123	MiB/s	2626.87	2606.51
+variable plain 15 12814901	MiB/s	298.57	298.72
+variable plain 63 12814901	MiB/s	710.75	715.03
+variable cjk 31 56789123	MiB/s	134.66	158.03
+variable cjk 8191 56789123	MiB/s	1001.38	1180.09
+variable cjk 15 12814901	MiB/s	124.55	126.60
+variable cjk 63 12814901	MiB/s	146.90	207.21
+variable emoji 31 56789123	MiB/s	80.65	85.31
+variable emoji 8191 56789123	MiB/s	192.10	192.43
+variable emoji 15 12814901	MiB/s	70.45	74.62
+variable emoji 63 12814901	MiB/s	102.41	108.76
+app-single nvim	us	22.26	22.30
+app-sustained nvim	MiB/s	664.72	661.47
+app-single cargo	us	1.34	1.37
+app-sustained cargo	MiB/s	742.15	753.47
+app-single btop	us	53.80	54.23
+app-sustained btop	MiB/s	339.66	341.78
+app-single bash	us	1.29	1.26
+app-sustained bash	MiB/s	302.28	338.86
+app-single bash-wide	us	1.34	1.31
+app-sustained bash-wide	MiB/s	304.60	341.32
+app-single git	us	3.64	3.68
+app-sustained git	MiB/s	430.76	428.24
+resize resize-ascii-10k	ms/narrow	0.53	0.51
+resize resize-styled-10k	ms/narrow	1.43	1.46
+resize resize-cjk-10k	ms/narrow	0.78	0.77
+resize resize-emoji-10k	ms/narrow	4.77	4.78
+resize resize-styled-50k-full	ms/narrow	12.12	11.99
+observe viewport-full	ns	12941.95	12949.51
+observe damage-cursor-only	ns	81.26	77.84
+observe damage-single-char	ns	47.16	48.92
+observe damage-status-row	ns	413.07	420.12
+observe damage-scroll-region	ns	11314.41	11403.81
+observe damage-full-repaint	ns	14456.35	14417.10
+observe extract-ascii-50k	ms	0.73	0.69
+observe extract-styled-50k	ms	0.72	0.70
+observe extract-unicode-10k	ms	1.48	1.41
+latency lat-ascii-1b	ns/write	13.13	12.89
+latency lat-cjk-3b	ns/write	27.16	25.22
+latency lat-emoji-cluster	ns/write	67.22	66.95
+latency lat-styled-small	ns/write	37.50	35.64
+latency lat-readline-edit	ns/write	63.69	63.73
+memory mem-ascii-50k	KiB	3689.00	3688.00
+memory mem-styled-50k	KiB	18201.00	18200.00

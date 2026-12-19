@@ -2,7 +2,20 @@
 
 A headless Rust terminal emulator. Feed it PTY output or recorded bytes and
 read the resulting screen, styled cells, cursor and scrollback. It needs no
-terminal window, renderer or PTY library.
+terminal window, renderer or PTY library. The parser and grid are safe Rust
+and use no external terminal emulator or VT parser.
+
+## Getting started
+
+Use Rust 1.96 or later. To try the 0.2 API before its registry release,
+add the tested revision to your Cargo manifest.
+
+```toml
+[dependencies]
+lipan-vt = { git = "https://github.com/tui-lipan/lipan-vt", rev = "19ba349183c4c34cb2eacdd2591bc06a4a6d348c" }
+```
+
+A single terminal retains incomplete sequences between calls.
 
 ```rust
 use lipan_vt::{CellAttrs, Terminal};
@@ -49,6 +62,12 @@ When upgrading from 0.1, replace `lipan_vt::engine` imports with
 `lipan_vt::integration` and `lipan_vt::replay` with
 `lipan_vt::integration::replay`. Remove the `alacritty` feature. The
 Alacritty adapter now lives in tui-lipan under its `terminal` feature.
+Replace `vte::Parser` lookahead with
+[`integration::semantic::SemanticParser`] and call
+[`integration::semantic::advance_until_anchor`] with the remaining bytes.
+Use [`integration::push_mapped_line_text`] for text with column ranges.
+
+For local API documentation, run `cargo doc --all-features --no-deps --open`.
 
 ## Standalone benchmarks
 
@@ -56,14 +75,10 @@ The [four-engine benchmark](https://github.com/tui-lipan/lipan-vt/tree/main/benc
 runs lipan-vt, alacritty_terminal, libghostty-vt and rio-vt in separate release
 executables. It measures the engine directly, without PTY transport or rendering.
 
-On Linux with a Ryzen 7 9700X, the local lipan-vt build at `4c140430` had the
-highest median throughput in **52 of 67** ingestion cases where all four engines
-were ranked. It also used the least active memory in both history tests.
-Ghostty used less memory after idle compression. Rio led on 64-byte Japanese
-reads and Alacritty led on one-byte ASCII writes.
-
-See the [raw trials and summaries](https://github.com/tui-lipan/lipan-vt/tree/main/benches/standalone-vt/results)
-for per-case medians, engine versions, verification and exclusions.
+Read the [native parser measurements](https://github.com/tui-lipan/lipan-vt/tree/main/docs/experiments/native-parser)
+for paired throughput, latency, memory and cases where another engine leads.
+The [experiment log](https://github.com/tui-lipan/lipan-vt/tree/main/docs/experiments)
+covers previous builds, regressions and rejected optimizations.
 
 ## Try it locally
 
@@ -86,6 +101,7 @@ terminator and bounds CSI/DCS headers to 32 numeric slots and two markers.
 Synchronized output commits at 2 MiB. Choose geometry and scrollback limits
 for your memory budget. Links and styles have variable size.
 
+- [Browser example and WebAssembly bindings](https://github.com/tui-lipan/lipan-vt/tree/main/web)
 - [Architecture and baseline](https://github.com/tui-lipan/lipan-vt/blob/main/docs/architecture.md)
 - [Differential tests and fuzzing](https://github.com/tui-lipan/lipan-vt/tree/main/qualification)
 - [Contributing and releases](https://github.com/tui-lipan/lipan-vt/blob/main/CONTRIBUTING.md)

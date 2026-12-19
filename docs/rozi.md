@@ -1,8 +1,10 @@
 # Rozi integration on Linux
 
-Tested tui-lipan `ea2937f0086278e8e85ea876d07977473341ce5f` (lipan-vt 0.2.0)
+Tested tui-lipan `40bdb4fc431255a7ba204295ed429383b3a868df` (lipan-vt 0.2.0)
 with Rozi and Rozi Desktop 0.4.0 at `2e163b7ffd3ba53532c06f8ec49d407b06e97ff5`.
-This tests the Native engine before extraction. It covers a real PTY,
+The CLI and Desktop lockfiles each resolved one Git dependency at
+[lipan-vt 19ba349](https://github.com/tui-lipan/lipan-vt/tree/19ba349183c4c34cb2eacdd2591bc06a4a6d348c).
+The same check also passed before extraction at tui-lipan ea2937f0. It covers a real PTY,
 Desktop attachment to a running full-screen program, terminal resize,
 navigation, alternate-screen exit and primary history recovery.
 
@@ -15,16 +17,16 @@ other operating systems and input latency were outside this check.
 
 ## Reproduce
 
-The original framework revision is a local migration checkpoint.
-Its engine is preserved at [3eb0745](https://github.com/tui-lipan/lipan-vt/tree/3eb074587acc94f66a3fe8c572afe2bc73c12118).
-For a new run use a checkout of tui-lipan with the 0.2 integration and the
-Rozi revision above. In Rozi, put a
+The framework revision was a local integration checkpoint. Use a
+tui-lipan checkout with its lipan-vt dependency pinned to 19ba349 and
+the Rozi revision above. The offline commands assume a populated Cargo cache.
+In Rozi, put a
 `[patch.crates-io]` entry `tui-lipan = { path = "/absolute/path/to/tui-lipan" }`
 in `.cargo/config.toml`. Build both clients together with Rust 1.96.1.
 Check both generated lockfiles for the local lipan-vt version.
 
 ```sh
-export CARGO_TARGET_DIR="$PWD/target" CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=10 CARGO_INCREMENTAL=0
 cargo build --offline --bin rozi
 cargo build --offline --manifest-path desktop/Cargo.toml
 cargo test --locked --offline --test session_suite session_scrollback

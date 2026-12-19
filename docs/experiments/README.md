@@ -1,5 +1,12 @@
 # Engine qualification
 
+Start with the [independent parser results](native-parser/). The four-engine
+suite includes application recordings, resize, observation, memory and latency.
+For correctness see [qualification](../../qualification/). The candidate
+passed all 81 recorded schedules, 25,000 generated streams, and a 100,000-run
+fragmentation fuzz campaign on Linux. We used the documented seed 849 and
+the 27 VT fixtures with a maximum length of 2,048 bytes.
+
 The baseline is [tui-lipan 9ebf3c3](https://github.com/tui-lipan/tui-lipan/tree/9ebf3c3d336835adc4c13b026de904a9fc45effe).
 See the [original experiment index](https://github.com/tui-lipan/tui-lipan/blob/9ebf3c3d336835adc4c13b026de904a9fc45effe/docs/terminal/README.md)
 for historical replay, rendering, Unicode, PTY and scrollback investigations.

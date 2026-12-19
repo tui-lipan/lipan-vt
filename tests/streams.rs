@@ -607,3 +607,21 @@ fn box_drawing_and_block_elements_keep_one_column_per_glyph() {
         assert_eq!(term.text(), line);
     }
 }
+
+#[test]
+fn vertical_cursor_damage_stays_ordered_and_preserves_pending_edits() {
+    let mut term = Terminal::new(4, 8, 8);
+    let span = |row, left, right| lipan_vt::DamagedRow { row, left, right };
+    term.take_damage();
+    term.feed(b"\x1b[4;6H");
+    let both = TerminalDamage::Rows(vec![span(0, 0, 0), span(3, 5, 5)]);
+    assert_eq!(term.take_damage(), both);
+    term.feed(b"\x1b[H");
+    assert_eq!(term.take_damage(), both);
+    assert_eq!(term.take_damage(), TerminalDamage::None);
+    term.feed(b"\x1b[2;3Habc\x1b[4;6H");
+    assert_eq!(
+        term.take_damage(),
+        TerminalDamage::Rows(vec![span(0, 0, 0), span(1, 2, 4), span(3, 5, 5),])
+    );
+}

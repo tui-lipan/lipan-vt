@@ -805,12 +805,27 @@ impl TerminalEngine for NativeEngine {
             self.painted_cursor_style = style;
             self.painted_cursor_color = self.state.cursor_color;
             let g = &self.state.screen.grid;
-            for p in [self.painted_cursor, current].into_iter().flatten() {
+            let previous = std::mem::replace(&mut self.painted_cursor, current);
+            // A vertical cursor move alone changes just two cells. Emit
+            // both in viewport order without expanding and scanning every row.
+            if let (Some(a), Some(b)) = (previous, current)
+                && a.line != b.line
+                && self.state.damage.is_clean()
+                && a.line.max(b.line) as usize + g.offset < g.rows
+            {
+                let span = |p: GridPoint| crate::DamagedRow {
+                    row: (p.line as usize + g.offset) as u16,
+                    left: p.column as u16,
+                    right: p.column as u16,
+                };
+                let (top, bottom) = if a.line < b.line { (a, b) } else { (b, a) };
+                return TerminalDamage::Rows(vec![span(top), span(bottom)]);
+            }
+            for p in [previous, current].into_iter().flatten() {
                 self.state
                     .damage
                     .add_row(p.line as usize + g.offset, p.column, p.column, g.rows);
             }
-            self.painted_cursor = current;
         }
         self.state.damage.take()
     }

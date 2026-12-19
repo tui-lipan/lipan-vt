@@ -43,6 +43,10 @@ pub struct DamageAccumulator {
 }
 
 impl DamageAccumulator {
+    pub(crate) fn is_clean(&self) -> bool {
+        !self.full && self.single.is_none() && self.rows.is_empty()
+    }
+
     /// Forget everything and treat the next frame as fully damaged.
     pub fn mark_full(&mut self) {
         self.single = None;

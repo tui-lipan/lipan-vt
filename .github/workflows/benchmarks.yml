@@ -30,6 +30,8 @@ jobs:
         run: |
           cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
           python3 benches/standalone-vt/run.py --build --cpu "$cpu"
+          python3 benches/standalone-vt/history.py --cpu "$cpu" \
+            --out-dir target/standalone-vt-results/history
       - uses: actions/upload-artifact@v6
         with:
           name: four-engines-${{ github.sha }}

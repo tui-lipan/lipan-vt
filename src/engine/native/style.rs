@@ -65,6 +65,11 @@ pub(super) type SgrCache = Option<Box<[SgrEntry]>>;
 
 #[inline]
 fn sgr_key(params: &[u8]) -> [u64; 3] {
+    // Two digits are common in color and intensity changes. The high
+    // byte stores the length plus one so no key matches an empty slot.
+    if let [a, b] = params {
+        return [u64::from(u16::from_le_bytes([*a, *b])), 0, 3 << 56];
+    }
     let mut buf = [0u8; 24];
     buf[..params.len()].copy_from_slice(params);
     buf[23] = params.len() as u8 + 1;
@@ -219,6 +224,24 @@ impl State {
         // existing link and colors without touching the transition cache.
         if params == b"1" {
             self.screen.pen.flags |= CellAttrs::BOLD.bits();
+            return;
+        }
+        if params == b"22" {
+            self.screen.pen.flags &= !(CellAttrs::BOLD | CellAttrs::DIM).bits();
+            return;
+        }
+        // A named foreground on the default style can reuse the
+        // small palette directly, including after a bold prefix.
+        let color = params.strip_prefix(b"1;").unwrap_or(params);
+        if let [kind @ (b'3' | b'9'), digit @ b'0'..=b'7'] = color
+            && self.screen.pen.style.is_none()
+        {
+            if color.len() < params.len() {
+                self.screen.pen.flags |= CellAttrs::BOLD.bits();
+            }
+            let idx = usize::from(digit - b'0') + if *kind == b'9' { 8 } else { 0 };
+            self.screen.pen.style =
+                Some(self.intern_colors(CellColor::Named(ANSI[idx]), CellColor::BACKGROUND, None));
             return;
         }
         if let Some(tail) = params.strip_prefix(b"38;5;")

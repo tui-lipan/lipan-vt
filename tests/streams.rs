@@ -625,3 +625,28 @@ fn vertical_cursor_damage_stays_ordered_and_preserves_pending_edits() {
         TerminalDamage::Rows(vec![span(0, 0, 0), span(1, 2, 4), span(3, 5, 5),])
     );
 }
+
+#[test]
+fn short_named_colors_preserve_other_attributes_and_links() {
+    use lipan_vt::NamedColor;
+    let input =
+        b"\x1b[2m\x1b[1;31mA\x1b[22mB\x1b[44m\x1b]8;;https://example.org\x07\x1b[1;92mC\x1b[22mD";
+    for size in [1, 5, 16, 32, input.len()] {
+        let mut term = Terminal::new(1, 8, 0);
+        for bytes in input.chunks(size) {
+            term.feed(bytes);
+        }
+        let row = term.row(0).unwrap();
+        let cells = row.cells();
+        assert_eq!(cells[0].attributes(), CellAttrs::BOLD | CellAttrs::DIM);
+        assert_eq!(cells[1].attributes(), CellAttrs::empty());
+        assert_eq!(cells[1].foreground(), CellColor::Named(NamedColor::Red));
+        assert_eq!(cells[2].attributes(), CellAttrs::BOLD);
+        assert_eq!(cells[3].attributes(), CellAttrs::empty());
+        for cell in &cells[2..4] {
+            assert_eq!(cell.foreground(), CellColor::Named(NamedColor::BrightGreen));
+            assert_eq!(cell.background(), CellColor::Named(NamedColor::Blue));
+            assert_eq!(cell.link(), Some("https://example.org"));
+        }
+    }
+}

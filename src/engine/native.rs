@@ -410,6 +410,8 @@ impl<O: EngineObserver> Dispatch<'_, O> {
     }
 }
 
+/// The built-in grid and streaming parser for hosts using [`TerminalEngine`].
+/// Use [`crate::Terminal`] for a single screen with a reply callback.
 pub struct NativeEngine {
     parser: BoundedParser,
     state: State,
@@ -422,19 +424,20 @@ pub struct NativeEngine {
 }
 
 impl NativeEngine {
+    /// Change the active DEC 2027 setting and its default after a reset.
     pub fn set_default_grapheme_clustering(&mut self, enabled: bool) {
         self.state.width_recovery = None;
         self.state.default_grapheme_clustering = enabled;
         self.state.grapheme_clustering = enabled;
     }
 
+    /// Configured number of scrollback rows above the primary viewport.
     pub fn limit(&self) -> usize {
         self.state.config.scrollback
     }
 
-    // With no ESC in the next read, only text and C0 actions can run.
-    // A held synchronization, escape prefix or partial character instead
-    // needs the complete mutation baseline.
+    /// True between complete sequences with no held frame or partial scalar.
+    /// Hosts can use this to distinguish plain reads from continuations.
     #[inline]
     pub fn in_ground(&self) -> bool {
         !self.state.sync && self.parser.stash.is_empty() && self.parser.in_ground()
@@ -551,10 +554,15 @@ impl NativeEngine {
         }
     }
 
+    /// Compare successive values to detect a history clear or terminal reset.
     pub fn history_clear_epoch(&self) -> u64 {
         self.state.history_clear_epoch
     }
 
+    /// Write primary scrollback in a format accepted by [`DecodedHistorySnapshot::decode`].
+    /// The live viewport, parser state and terminal modes are separate.
+    /// `Ok(false)` means the host needs VT replay instead. Discard partial
+    /// output if the writer reports an I/O error.
     pub fn write_history_snapshot<W: std::io::Write>(
         &self,
         writer: &mut W,
@@ -581,6 +589,10 @@ impl NativeEngine {
         }
     }
 
+    /// Prepend the newest remaining rows to primary history at matching width.
+    /// Returns the number of rows restored. The optional work budget allows
+    /// at least one row per call while room remains. `None` processes the
+    /// entire snapshot. Older excess rows are discarded at the history limit.
     pub fn prepend_history_snapshot_step(
         &mut self,
         snapshot: &mut DecodedHistorySnapshot,

@@ -455,7 +455,7 @@ pub struct ResizeOutcome {
     pub relocated: Option<Vec<Option<(usize, u16)>>>,
 }
 
-/// The VT emulator behind a a terminal screen.
+/// The VT emulator behind a terminal screen.
 ///
 /// Absolute lines count from the oldest retained history line (`0`) of the active screen; the
 /// live screen starts at [`Self::history_size`].

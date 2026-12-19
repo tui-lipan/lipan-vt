@@ -1,0 +1,351 @@
+case	unit	binary	rotation	value	state
+fixed mixed 64	MiB/s	baseline	0	377.6819	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	candidate	0	365.3090	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	candidate	0	536.2608	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	baseline	0	563.2489	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	0	338.8632	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	0	337.6138	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	candidate	0	1131.2107	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	baseline	0	1181.0292	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	baseline	0	179.6596	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	candidate	0	186.2344	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	candidate	0	440.2579	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	baseline	0	437.9956	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	baseline	0	347.3128	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	candidate	0	339.2526	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	candidate	0	2077.4087	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	baseline	0	2160.2646	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	baseline	0	375.6375	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	candidate	0	365.0975	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	0	334.6228	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	0	419.3617	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	baseline	0	304.3725	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	candidate	0	295.4090	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	candidate	0	1160.4849	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	baseline	0	1183.7014	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	0	1819.3704	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	0	1890.1379	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	candidate	0	592.7653	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	baseline	0	592.2628	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	baseline	0	242.8709	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	candidate	0	230.0483	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	candidate	0	198.3683	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	baseline	0	188.1859	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	baseline	0	182.5663	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	candidate	0	175.7077	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	candidate	0	1.343	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	baseline	0	1.283	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	baseline	0	3.807	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	candidate	0	4.048	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	candidate	0	64.79	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	baseline	0	109.39	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	baseline	0	66.93	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	candidate	0	63.98	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	candidate	0	451.09	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	baseline	0	472.25	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	baseline	0	11949.61	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	candidate	0	12071.64	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	candidate	0	15002.62	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	baseline	0	15866.34	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	baseline	0	16.37	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	candidate	0	13.82	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+fixed mixed 64	MiB/s	candidate	1	370.6320	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	baseline	1	403.8348	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	baseline	1	571.6444	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	candidate	1	537.0616	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	1	350.5751	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	1	339.8879	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	baseline	1	1152.3410	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	candidate	1	1121.3097	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	candidate	1	189.3715	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	baseline	1	189.9255	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	baseline	1	437.7450	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	candidate	1	443.3011	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	candidate	1	340.0390	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	baseline	1	353.2461	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	1	2164.1871	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	candidate	1	1971.3073	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	candidate	1	346.7940	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	baseline	1	375.9442	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	1	401.4676	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	1	371.8691	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	candidate	1	299.4540	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	baseline	1	310.8872	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	baseline	1	1234.3973	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	candidate	1	1212.2208	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	1	1753.0024	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	1	1842.4108	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	baseline	1	593.8832	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	candidate	1	591.4219	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	candidate	1	235.2885	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	baseline	1	246.8301	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	baseline	1	197.6574	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	candidate	1	199.7855	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	candidate	1	179.4944	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	1	186.5084	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	baseline	1	1.263	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	candidate	1	1.303	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	candidate	1	3.797	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	baseline	1	3.777	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	baseline	1	83.29	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	candidate	1	56.99	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	candidate	1	50.88	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	baseline	1	46.84	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	baseline	1	426.32	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	candidate	1	424.26	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	candidate	1	11442.24	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	baseline	1	11328.06	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	baseline	1	14414.67	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	candidate	1	14133.92	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	candidate	1	13.29	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	baseline	1	13.11	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+fixed mixed 64	MiB/s	baseline	2	394.7493	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	candidate	2	389.0901	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	candidate	2	532.6040	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	baseline	2	546.5988	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	2	323.6196	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	2	338.2368	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	candidate	2	1104.7437	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	baseline	2	1180.7135	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	baseline	2	176.9155	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	candidate	2	180.4056	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	candidate	2	440.7054	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	baseline	2	439.9400	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	baseline	2	321.3542	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	candidate	2	328.2310	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	candidate	2	2076.6214	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	baseline	2	2002.5729	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	baseline	2	369.9342	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	candidate	2	339.8343	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	2	388.7518	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	2	430.7490	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	baseline	2	315.1618	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	candidate	2	299.9451	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	candidate	2	1170.4178	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	baseline	2	1200.8340	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	2	1763.0105	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	2	1829.5233	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	candidate	2	586.7918	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	baseline	2	588.1126	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	baseline	2	241.5138	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	candidate	2	233.7460	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	candidate	2	199.4642	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	baseline	2	196.9056	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	baseline	2	184.7410	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	candidate	2	180.1094	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	candidate	2	1.302	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	baseline	2	1.263	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	baseline	2	3.757	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	candidate	2	3.797	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	candidate	2	57.15	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	baseline	2	81.09	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	baseline	2	49.59	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	candidate	2	51.17	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	candidate	2	427.91	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	baseline	2	419.85	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	baseline	2	11763.35	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	candidate	2	12022.13	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	candidate	2	14223.97	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	baseline	2	14231.02	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	baseline	2	12.68	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	candidate	2	13.34	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+fixed mixed 64	MiB/s	candidate	3	387.3332	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	baseline	3	397.0006	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	baseline	3	567.7922	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	candidate	3	541.3348	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	3	352.3006	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	3	335.8452	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	baseline	3	1116.1889	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	candidate	3	1139.9226	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	candidate	3	190.1858	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	baseline	3	185.4783	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	baseline	3	442.6309	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	candidate	3	439.1797	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	candidate	3	341.3210	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	baseline	3	351.4818	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	3	2159.0612	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	candidate	3	2044.2126	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	candidate	3	355.9148	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	baseline	3	377.6451	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	3	397.7884	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	3	405.5319	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	candidate	3	298.6659	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	baseline	3	163.8022	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	baseline	3	694.6218	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	candidate	3	689.8874	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	3	1076.9322	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	3	1438.4819	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	baseline	3	607.6594	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	candidate	3	582.4200	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	candidate	3	238.3780	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	baseline	3	244.5512	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	baseline	3	204.0132	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	candidate	3	199.5483	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	candidate	3	176.4618	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	3	172.8000	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	baseline	3	1.303	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	candidate	3	1.343	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	candidate	3	3.918	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	baseline	3	3.838	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	baseline	3	82.24	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	candidate	3	56.80	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	candidate	3	53.14	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	baseline	3	49.85	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	baseline	3	426.79	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	candidate	3	427.72	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	candidate	3	11674.26	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	baseline	3	11539.31	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	baseline	3	14314.35	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	candidate	3	14355.07	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	candidate	3	14.08	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	baseline	3	13.60	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+fixed mixed 64	MiB/s	baseline	4	380.3076	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	candidate	4	391.7282	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	candidate	4	557.3916	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	baseline	4	552.2765	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	4	341.1446	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	4	348.7396	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	candidate	4	1151.5180	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	baseline	4	1125.7569	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	baseline	4	180.7261	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	candidate	4	188.5110	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	candidate	4	440.8858	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	baseline	4	446.8177	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	baseline	4	329.6484	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	candidate	4	345.4534	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	candidate	4	2127.5804	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	baseline	4	2195.3051	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	baseline	4	357.4838	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	candidate	4	355.2517	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	4	416.0682	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	4	423.9780	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	baseline	4	311.4185	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	candidate	4	299.4144	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	candidate	4	1199.6901	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	baseline	4	1205.8660	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	4	1782.6824	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	4	1792.3740	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	candidate	4	595.8983	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	baseline	4	598.1384	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	baseline	4	247.0534	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	candidate	4	238.3028	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	candidate	4	185.9344	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	baseline	4	204.8254	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	baseline	4	185.4154	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	candidate	4	180.5657	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	candidate	4	1.332	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	baseline	4	1.282	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	baseline	4	3.817	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	candidate	4	3.848	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	candidate	4	56.85	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	baseline	4	82.23	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	baseline	4	49.70	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	candidate	4	52.48	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	candidate	4	421.01	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	baseline	4	418.23	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	baseline	4	11617.70	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	candidate	4	11468.72	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	candidate	4	14033.01	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	baseline	4	14169.16	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	baseline	4	13.06	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	candidate	4	13.58	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+fixed mixed 64	MiB/s	candidate	5	368.0727	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	baseline	5	393.7745	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	baseline	5	559.5119	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	candidate	5	553.7449	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	5	332.3547	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	5	341.5232	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	baseline	5	1162.9404	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	candidate	5	1139.5306	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	candidate	5	184.7213	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	baseline	5	191.2606	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	baseline	5	447.3633	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	candidate	5	439.6351	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	candidate	5	334.5031	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	baseline	5	354.7707	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	5	2043.3866	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	candidate	5	2122.5937	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	candidate	5	364.9184	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	baseline	5	379.5968	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	5	383.5935	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	5	385.9838	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	candidate	5	299.3175	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	baseline	5	316.3351	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	baseline	5	1240.3065	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	candidate	5	1198.4421	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	5	1839.7402	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	5	1821.3371	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	baseline	5	588.0888	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	candidate	5	591.9313	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	candidate	5	241.6934	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	baseline	5	209.9394	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	baseline	5	211.0843	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	candidate	5	196.8292	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	candidate	5	185.5245	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	5	191.2137	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	baseline	5	1.252	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	candidate	5	1.292	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	candidate	5	3.747	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	baseline	5	3.687	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	baseline	5	79.41	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	candidate	5	55.81	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	candidate	5	49.84	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	baseline	5	48.05	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	baseline	5	424.43	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	candidate	5	449.78	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	candidate	5	11105.50	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	baseline	5	11113.56	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	baseline	5	13774.06	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	candidate	5	13718.76	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	candidate	5	13.31	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	baseline	5	13.46	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+fixed mixed 64	MiB/s	baseline	6	394.9457	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 64	MiB/s	candidate	6	404.4565	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed nvim 4096	MiB/s	candidate	6	550.3742	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed nvim 4096	MiB/s	baseline	6	575.2928	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	baseline	6	348.6276	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed btop 4096	MiB/s	candidate	6	347.2097	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+fixed cjk 4096	MiB/s	candidate	6	1144.2905	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 4096	MiB/s	baseline	6	1199.0179	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed emoji 4096	MiB/s	baseline	6	191.0323	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed emoji 4096	MiB/s	candidate	6	198.6019	2000,39,20,1,7286fe1a92ebb179,eed2b304b389b4fd,ff4ff1ee2e9ca01a,na
+fixed unique 64	MiB/s	candidate	6	457.2990	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed unique 64	MiB/s	baseline	6	462.3532	0,39,119,1,db841b1031767c0d,c988649308cefc56,3b563700f50cfe4c,ok
+fixed cjk 64	MiB/s	baseline	6	360.9134	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed cjk 64	MiB/s	candidate	6	351.8919	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	candidate	6	2098.4841	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 512	MiB/s	baseline	6	2126.6178	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 16	MiB/s	baseline	6	392.7280	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 16	MiB/s	candidate	6	372.8413	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	candidate	6	424.6209	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed mixed 512	MiB/s	baseline	6	412.9533	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed bare 16	MiB/s	baseline	6	321.1732	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed bare 16	MiB/s	candidate	6	307.1960	2000,39,0,1,1d939965170965e7,71bbde228aa48b89,45055ba9a0331589,na
+fixed changing-lines 64	MiB/s	candidate	6	1216.4603	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 64	MiB/s	baseline	6	1229.9239	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	baseline	6	1875.4909	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed changing-lines 4096	MiB/s	candidate	6	1803.9921	2000,39,0,1,f327fa75d8f3352d,b8b106ab4e93e2fc,fed955cfc578535c,ok
+fixed random-rgb 4096	MiB/s	candidate	6	629.9653	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+fixed random-rgb 4096	MiB/s	baseline	6	607.3375	0,39,119,1,db841b1031767c0d,2ed66cc28439fc9b,3b563700f50cfe4c,ok
+variable nvim 15 12814901	MiB/s	baseline	6	251.2068	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable nvim 15 12814901	MiB/s	candidate	6	245.5156	0,0,0,1,cbf29ce484222325,5120dc12ad0d89dc,c7030fa4854ef9dc,na
+variable mixed 15 12814901	MiB/s	candidate	6	197.3651	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable mixed 15 12814901	MiB/s	baseline	6	212.6333	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+variable cjk 31 56789123	MiB/s	baseline	6	190.8532	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	candidate	6	185.9573	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+app-single cargo	us	candidate	6	1.282	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single cargo	us	baseline	6	1.233	0,11,0,1,11,4b6fd40c6c4d8172,398d20c467da22f8,a72921833a8587ac,ok
+app-single git	us	baseline	6	3.676	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+app-single git	us	candidate	6	3.757	8,23,0,1,31,f351cf478dd1a6b4,fcd9ecb131d38caf,4daf334438e23c3a,ok
+observe damage-cursor-only	ns	candidate	6	54.68	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-cursor-only	ns	baseline	6	79.25	2.00,true,1ecdf05d9e4e9914,43348a9161647908,ok
+observe damage-single-char	ns	baseline	6	45.69	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-single-char	ns	candidate	6	49.84	1.00,true,cdf8bc264280619c,2604cf1b2284e2d8,ok
+observe damage-status-row	ns	candidate	6	436.97	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-status-row	ns	baseline	6	405.12	3.00,true,c50885fae09a8920,8c33e4b3a021a824,ok
+observe damage-scroll-region	ns	baseline	6	11292.83	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-scroll-region	ns	candidate	6	11412.24	38.00,true,3e09a104fcc72df5,2323e6060293e835,ok
+observe damage-full-repaint	ns	candidate	6	13686.27	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+observe damage-full-repaint	ns	baseline	6	13693.68	40.00,true,f25674c4bc23ced8,cf7a947c3cdaaa0c,ok
+latency lat-ascii-1b	ns/write	baseline	6	12.37	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-ascii-1b	ns/write	candidate	6	13.22	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true

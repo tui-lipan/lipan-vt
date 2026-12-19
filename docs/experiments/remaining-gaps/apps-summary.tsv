@@ -1,0 +1,7 @@
+app	geometry	single_bytes	lipan_single_us	alacritty_single_us	ghostty_single_us	rio_single_us	single_leader	lipan_sustained_mib_s	alacritty_sustained_mib_s	ghostty_sustained_mib_s	rio_sustained_mib_s	sustained_leader
+nvim	80x24	16853	21.74	56.10	44.30	34.96	lipan-vt	690.93	275.67	383.01	449.80	lipan-vt
+cargo	80x24	627	1.26	2.31	2.62	1.46	lipan-vt	748.98	201.41	401.19	395.70	lipan-vt
+btop	80x24	18007	51.82	61.49	46.36	46.77	libghostty-vt	354.67	275.59	332.68	347.32	lipan-vt
+bash	80x24	386	1.28	1.35	2.08	1.01	rio-vt	349.68	222.51	392.02	402.88	rio-vt
+bash-wide	120x40	387	1.28	1.33	2.63	1.02	rio-vt	345.62	213.47	378.88	400.38	rio-vt
+git	80x24	1310	3.83	71.06	5.98	11.03	lipan-vt	431.98	197.12	335.38	332.33	lipan-vt

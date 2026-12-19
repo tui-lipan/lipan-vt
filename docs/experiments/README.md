@@ -1,5 +1,8 @@
 # Engine qualification
 
+See the [follow-up on the 15 remaining workloads](remaining-gaps/) for profiles,
+paired regression checks and the next four-engine run.
+
 Start with the [independent parser results](native-parser/). The four-engine
 suite includes application recordings, resize, observation, memory and latency.
 For correctness see [qualification](../../qualification/). The candidate

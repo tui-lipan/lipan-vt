@@ -1501,6 +1501,45 @@ impl Grid {
         saved
     }
 
+    // When the oldest retained row is an unedited patch identical to the
+    // next live row, rotate both rings without constructing a new patch.
+    // Compare the cached bytes directly to avoid revalidating ASCII.
+    #[inline]
+    fn recycle_identical(&mut self, blank: &Cell) -> bool {
+        let Some(Saved {
+            data: Content::Patch { base, edits },
+            used,
+            wrapped: false,
+        }) = self.history.front()
+        else {
+            return false;
+        };
+        if edits.columns[0] != u16::MAX || !base.runs.is_empty() {
+            return false;
+        }
+        let Some(row) = self.live.front_mut() else {
+            return false;
+        };
+        let Some(cached) = &row.cached else {
+            return false;
+        };
+        if row.wrapped
+            || !cached.runs.is_empty()
+            || usize::from(*used) != cached.used
+            || base.text.as_bytes() != cached.text.bytes()
+        {
+            return false;
+        }
+        let width = *used;
+        row.erase(blank);
+        self.live.rotate_left(1);
+        self.predictor = None;
+        self.history.rotate_left(1);
+        self.prefix.len = self.prefix.len.saturating_sub(1);
+        self.extend_prefix(self.history.len() - 1, width, false);
+        true
+    }
+
     pub(super) fn scroll_up(
         &mut self,
         top: usize,
@@ -1522,6 +1561,12 @@ impl Grid {
         }
         let evicted = (self.history.len() + count).saturating_sub(self.limit);
         for _ in 0..count {
+            if bottom == self.rows
+                && self.history.len() == self.limit
+                && self.recycle_identical(blank)
+            {
+                continue;
+            }
             let Some(mut row) = self.live.pop_front() else {
                 break;
             };

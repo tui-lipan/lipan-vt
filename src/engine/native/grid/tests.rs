@@ -698,3 +698,38 @@ fn batched_unicode_survives_cursor_motion_editing_and_reflow() {
         assert_eq!(term.text(), "café!\n日 X語\nélève\n1\n2\n3");
     }
 }
+
+#[test]
+fn rollover_keeps_row_order_when_a_repeated_line_matches_the_oldest_patch() {
+    let mut grid = Grid::new(1, 16, 3);
+    let mut expected = VecDeque::new();
+    for (i, label) in [
+        "row-0", "row-1", "row-2", "row-0", "row-0", "row-0", "row-0", "row-0", "row-0", "row-0",
+        "row-1",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let mut pen = Cell::default();
+        if i == 6 {
+            pen.flags = CellAttrs::BOLD.bits();
+        }
+        let row = grid.live.front_mut().unwrap();
+        row.erase(&Cell::default());
+        assert!(row.print_cached(0, label.as_bytes(), &pen));
+        row.wrapped = i == 7;
+        expected.push_back((row.view().to_vec(), row.wrapped));
+        if expected.len() > 3 {
+            expected.pop_front();
+        }
+        assert_eq!(
+            grid.scroll_up(0, 1, 1, &Cell::default()),
+            usize::from(i >= 3)
+        );
+        for (index, (cells, wrapped)) in expected.iter().enumerate() {
+            assert_eq!(grid.row(index).as_ref(), cells, "row {index} after {i}");
+            assert_eq!(grid.wrapped(index), *wrapped);
+        }
+        assert!(grid.line(0).iter().all(|cell| *cell == Cell::default()));
+    }
+}

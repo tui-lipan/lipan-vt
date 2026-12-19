@@ -450,10 +450,16 @@ impl NativeEngine {
         const LIMIT: usize = 2 * 1024 * 1024;
         // A synchronized update can span many short reads. Even a
         // split terminator must end in 'l' (DECRST) or 'c' (RIS).
+        // On tiny fragments two inline searches cost less than dispatch
+        // to the vectorized two-byte search.
         if self.state.sync
             && bytes.len() <= 256
             && self.held.len() + bytes.len() < LIMIT
-            && memchr::memchr2(b'l', b'c', bytes).is_none()
+            && if bytes.len() < 16 {
+                !bytes.contains(&b'l') && !bytes.contains(&b'c')
+            } else {
+                memchr::memchr2(b'l', b'c', bytes).is_none()
+            }
         {
             self.held.extend_from_slice(bytes);
             let step = self.state.take_step();

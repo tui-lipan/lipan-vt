@@ -298,6 +298,14 @@ impl BoundedParser {
         self.vt.advance(p, input);
     }
 
+    // Stop the existing delimiter scan at 0xc2 as well. This is the only
+    // UTF-8 lead byte for C1 controls. The streaming path distinguishes
+    // those controls from printable U+00A0..U+00BF without a second scan
+    // of every short Unicode fragment.
+    fn short_delimiter(b: &u8) -> bool {
+        matches!(*b, 0..=31 | 127 | 0xc2)
+    }
+
     // A cut scalar followed by another cut scalar is common on tiny
     // reads. Keep that suffix in the same buffer for the next read.
     fn printable_prefix(state: &mut super::State, buffer: &[u8]) -> Option<usize> {
@@ -306,9 +314,6 @@ impl BoundedParser {
         let chunk = buffer.utf8_chunks().next()?;
         let text = chunk.valid();
         if text.len() != buffer.len() && !partial(&buffer[text.len()..]) {
-            return None;
-        }
-        if text.as_bytes().contains(&0xc2) && text.chars().any(char::is_control) {
             return None;
         }
         if !text.is_empty() {
@@ -327,11 +332,14 @@ impl BoundedParser {
     ) -> &'a [u8] {
         let old = self.stash.len();
         if old > 0 {
+            if self.stash[0] == 0xc2 {
+                return bytes;
+            }
             self.stash.extend_from_slice(bytes);
-            if self.stash[0] >= 0xc2 {
+            if self.stash[0] > 0xc2 {
                 let end = bytes
                     .iter()
-                    .position(|&b| b < 32 || b == 127)
+                    .position(Self::short_delimiter)
                     .unwrap_or(bytes.len());
                 let Some(n) = Self::printable_prefix(state, &self.stash[..old + end]) else {
                     self.stash.truncate(old);
@@ -397,7 +405,7 @@ impl BoundedParser {
                 if bytes.get(n).is_some_and(|b| !b.is_ascii()) {
                     let end = bytes[n..]
                         .iter()
-                        .position(|&b| b < 32 || b == 127)
+                        .position(Self::short_delimiter)
                         .map_or(bytes.len(), |i| n + i);
                     if let Some(valid) = Self::printable_prefix(state, &bytes[..end]) {
                         if end == bytes.len() {
@@ -405,7 +413,7 @@ impl BoundedParser {
                             return &[];
                         }
                         bytes = &bytes[valid..];
-                        if valid == end {
+                        if valid > 0 && valid == end {
                             continue;
                         }
                     }

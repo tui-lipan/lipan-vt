@@ -580,3 +580,30 @@ fn clipboard_limits_keep_an_ordered_prefix_until_drained() {
     term.feed(b"\x1b]52;c;Yw==\x07");
     assert_eq!(term.drain_clipboard_events()[0].text, "c");
 }
+
+#[test]
+fn short_reads_separate_c1_controls_from_printable_two_byte_scalars() {
+    // All three scalars between the ideographs start with 0xc2.
+    let bytes = "界°\u{85}£語\x1b[6n".as_bytes();
+    for cut in 0..=bytes.len() {
+        let mut term = Terminal::new(1, 16, 0);
+        let mut replies = Vec::new();
+        for part in [&bytes[..cut], &bytes[cut..]] {
+            term.feed_with(part, |reply| replies.extend_from_slice(reply));
+        }
+        assert_eq!(term.text(), "界°£語", "cut {cut}");
+        assert_eq!(replies, b"\x1b[1;7R", "cut {cut}");
+    }
+}
+
+#[test]
+fn box_drawing_and_block_elements_keep_one_column_per_glyph() {
+    let line: String = ('\u{2500}'..='\u{259f}').collect();
+    for clustered in [false, true] {
+        let mut term = Terminal::new(1, 161, 0);
+        term.set_grapheme_clustering(clustered);
+        term.feed(line.as_bytes());
+        assert_eq!(term.cursor().column, 160);
+        assert_eq!(term.text(), line);
+    }
+}

@@ -307,21 +307,24 @@ impl State {
                 let wrapped = grid.wrapped(grid.history_size() + y);
                 let cells = grid.line_mut(y);
                 while let Some(c) = chars.next() {
-                    let width = if c.is_ascii() {
-                        1
-                    } else {
-                        if clustered && !cluster::starts_after(&cells[head], c) {
-                            // Only a base just written in this run has its
-                            // full context available in the input slice.
-                            let consumed = text.len() - chars.as_str().len();
-                            if end > x
-                                && let Some(width) =
-                                    cluster::extension_width(&cells[head], c, &text[..consumed])
-                            {
-                                // Resolve occupancy before reusing a suffix. A
-                                // selector can widen a narrow base only when the
-                                // adjacent column is safe to overwrite.
-                                if width == 2
+                    // Box Drawing and Block Elements are single-column.
+                    // In cluster mode still check the preceding glyph.
+                    let width =
+                        if c.is_ascii() || (!clustered && matches!(c, '\u{2500}'..='\u{259f}')) {
+                            1
+                        } else {
+                            if clustered && !cluster::starts_after(&cells[head], c) {
+                                // Only a base just written in this run has its
+                                // full context available in the input slice.
+                                let consumed = text.len() - chars.as_str().len();
+                                if end > x
+                                    && let Some(width) =
+                                        cluster::extension_width(&cells[head], c, &text[..consumed])
+                                {
+                                    // Resolve occupancy before reusing a suffix. A
+                                    // selector can widen a narrow base only when the
+                                    // adjacent column is safe to overwrite.
+                                    if width == 2
                                     && end - head == 1
                                     // At column zero the narrow base can release
                                     // padding on the previous row. Commit it
@@ -329,43 +332,43 @@ impl State {
                                     && head != 0
                                     && end < cells.len()
                                     && cells[end].flags & WIDE == 0
-                                {
-                                    cells[head].flags |= CellAttrs::WIDE_CHAR.bits();
-                                    cells[end] = Cell {
-                                        c: ' ',
-                                        flags: pen.flags | CellAttrs::WIDE_CHAR_SPACER.bits(),
-                                        style: pen.style.clone(),
-                                    };
-                                    end += 1;
-                                }
-                                if width == end - head {
-                                    let cell = &mut cells[head];
-                                    if width == 2
-                                        && cell.style.is_none()
-                                        && self.clusters.apply(cell, c, &mut chars)
                                     {
+                                        cells[head].flags |= CellAttrs::WIDE_CHAR.bits();
+                                        cells[end] = Cell {
+                                            c: ' ',
+                                            flags: pen.flags | CellAttrs::WIDE_CHAR_SPACER.bits(),
+                                            style: pen.style.clone(),
+                                        };
+                                        end += 1;
+                                    }
+                                    if width == end - head {
+                                        let cell = &mut cells[head];
+                                        if width == 2
+                                            && cell.style.is_none()
+                                            && self.clusters.apply(cell, c, &mut chars)
+                                        {
+                                            continue;
+                                        }
+                                        Self::append_mark(&mut self.accents, cell, c);
+                                        if width == 2 && pen.style.is_none() {
+                                            self.clusters.remember(cell, chars.as_str());
+                                        }
                                         continue;
                                     }
-                                    Self::append_mark(&mut self.accents, cell, c);
-                                    if width == 2 && pen.style.is_none() {
-                                        self.clusters.remember(cell, chars.as_str());
-                                    }
-                                    continue;
                                 }
+                                fallback = Some(c);
+                                break;
                             }
-                            fallback = Some(c);
-                            break;
-                        }
-                        let Some(w) = c.width() else {
-                            fallback = Some(c);
-                            break;
+                            let Some(w) = c.width() else {
+                                fallback = Some(c);
+                                break;
+                            };
+                            if clustered && cluster::regional(c) {
+                                2
+                            } else {
+                                w.min(2)
+                            }
                         };
-                        if clustered && cluster::regional(c) {
-                            2
-                        } else {
-                            w.min(2)
-                        }
-                    };
                     if width == 0 && end > x && !clustered {
                         Self::append_mark(&mut self.accents, &mut cells[head], c);
                         continue;

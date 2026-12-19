@@ -142,7 +142,9 @@ fn ascii_prefix(bytes: &[u8]) -> usize {
 /// bytes, or more line breaks than fit in the caller's scratch space.
 #[inline]
 pub(super) fn short_ascii<'a>(mut bytes: &[u8], runs: &'a mut [u16]) -> Option<&'a [u16]> {
-    if !(1..MIN_LINE_BATCH_BYTES).contains(&bytes.len()) || bytes[0] == 0x1b {
+    // Through 1 KiB a small line index avoids batch setup. With many
+    // short rows the fixed scratch space still sends us to the batcher.
+    if !(1..=1024).contains(&bytes.len()) || bytes[0] == 0x1b {
         return None;
     }
     let mut count = 0;
@@ -183,6 +185,29 @@ pub(super) fn partial(bytes: &[u8]) -> bool {
     }
 }
 
+// Return the end of CSI parameters, resuming after any
+// previously validated digits. Private markers and intermediates
+// belong to the full dispatcher.
+#[inline]
+fn params_end(bytes: &[u8], old: usize) -> usize {
+    let mut end = old;
+    // Each parameter byte has a high nibble of 3 and a low nibble
+    // below 12. Bits 3 and 2 are both set exactly for 12 through 15.
+    while let Some(chunk) = bytes[end..].first_chunk::<8>() {
+        let word = u64::from_le_bytes(*chunk);
+        let invalid = ((word ^ 0x3030303030303030) & 0xf0f0f0f0f0f0f0f0)
+            | (word & (word << 1) & 0x0808080808080808);
+        if invalid != 0 {
+            return end + invalid.trailing_zeros() as usize / 8;
+        }
+        end += 8;
+    }
+    while end < bytes.len() && (b'0'..=b';').contains(&bytes[end]) {
+        end += 1;
+    }
+    end
+}
+
 /// Length of a prefix that the decoder consumes from Ground and leaves it in Ground:
 /// a C0 control other than CAN, SUB or ESC, RIS, or a complete CSI with an
 /// optional private marker, numeric parameters and a final byte, or a
@@ -202,10 +227,7 @@ fn ground_step(bytes: &[u8]) -> Option<(usize, bool)> {
             let rest = &bytes[2..];
             let &b0 = rest.first()?;
             let marker = (b'<'..=b'?').contains(&b0);
-            let mut n = usize::from(marker);
-            while n < rest.len() && (b'0'..=b';').contains(&rest[n]) {
-                n += 1;
-            }
+            let mut n = params_end(rest, usize::from(marker));
             let b = *rest.get(n)?;
             if !marker && (0x40..=0x7e).contains(&b) {
                 return Some((n + 3, b == b'm'));
@@ -295,29 +317,6 @@ impl BoundedParser {
         Some(text.len())
     }
 
-    // Return the end of plain SGR parameters, resuming after any
-    // previously validated digits. Private markers and intermediates
-    // belong to the full dispatcher.
-    #[inline]
-    fn sgr_end(bytes: &[u8], old: usize) -> usize {
-        let mut end = old.max(2);
-        // Each parameter byte has a high nibble of 3 and a low nibble
-        // below 12. Bits 3 and 2 are both set exactly for 12 through 15.
-        while let Some(chunk) = bytes[end..].first_chunk::<8>() {
-            let word = u64::from_le_bytes(*chunk);
-            let invalid = ((word ^ 0x3030303030303030) & 0xf0f0f0f0f0f0f0f0)
-                | (word & (word << 1) & 0x0808080808080808);
-            if invalid != 0 {
-                return end + invalid.trailing_zeros() as usize / 8;
-            }
-            end += 8;
-        }
-        while end < bytes.len() && (b'0'..=b';').contains(&bytes[end]) {
-            end += 1;
-        }
-        end
-    }
-
     // Consume a short read containing text and SGR. Leave any other
     // control for the dispatcher, which owns observers and replies.
     #[inline]
@@ -357,7 +356,7 @@ impl BoundedParser {
                     self.stash.truncate(old);
                     return bytes;
                 }
-                let end = Self::sgr_end(&self.stash, old);
+                let end = params_end(&self.stash, old.max(2));
                 if end == self.stash.len() && end <= STASH {
                     return &[];
                 }
@@ -379,7 +378,7 @@ impl BoundedParser {
                 if bytes[1] != b'[' {
                     break;
                 }
-                let end = Self::sgr_end(bytes, 2);
+                let end = params_end(bytes, 2);
                 if end == bytes.len() && end <= STASH {
                     self.stash.extend_from_slice(bytes);
                     return &[];

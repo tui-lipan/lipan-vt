@@ -86,7 +86,7 @@ pub(crate) fn run<E: VtEngine>(case: &str, schedule: &str) {
     // Fault both scratch buffers in before the baseline. The split pattern
     // is independent of the data and continues across batches.
     let mut buf = " ".repeat(128 * BATCH);
-    let mut sizes = vec![0u16; 128 * BATCH];
+    let mut sizes = vec![1u16; 128 * BATCH];
     black_box((&buf, &sizes));
     let base = MemorySample::current();
     assert!(base.pss_kib > 0, "missing Linux memory counters");

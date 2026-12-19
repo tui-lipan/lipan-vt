@@ -1,0 +1,17 @@
+case	unit	baseline	candidate
+fixed mixed 64	MiB/s	216.42	202.89
+fixed cjk 64	MiB/s	104.97	170.09
+fixed plain 512	MiB/s	698.69	696.50
+fixed plain 1024	MiB/s	905.28	907.05
+fixed plain 2048	MiB/s	1101.11	1121.11
+fixed mixed 16	MiB/s	188.07	176.06
+fixed mixed 128	MiB/s	202.12	196.11
+variable mixed 31 56789123	MiB/s	141.66	133.74
+variable plain 15 12814901	MiB/s	193.95	191.07
+variable cjk 31 56789123	MiB/s	74.98	88.77
+app-sustained git	MiB/s	232.44	235.33
+resize resize-cjk-10k	ms/narrow	1.46	1.43
+resize resize-emoji-10k	ms/narrow	8.19	8.35
+latency lat-ascii-1b	ns/write	25.37	26.23
+latency lat-emoji-cluster	ns/write	136.44	132.28
+latency lat-styled-small	ns/write	71.12	71.45

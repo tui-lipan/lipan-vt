@@ -1,0 +1,146 @@
+--- a/src/engine/native/grid.rs
++++ b/src/engine/native/grid.rs
+@@ -1717,3 +1717,31 @@
+ }
+ #[cfg(test)]
+ mod tests;
++
++impl Grid {
++    pub(super) fn idle_probe(&mut self) -> (usize, [usize; 3]) {
++        let mut slack = (self.history.capacity() - self.history.len()) * size_of::<Saved>();
++        self.history.shrink_to_fit();
++        let mut counts = [0; 3];
++        for row in &mut self.history {
++            match &mut row.data {
++                Content::Full(rec) => {
++                    counts[0] += 1;
++                    slack += rec.text.capacity() - rec.text.len()
++                        + (rec.runs.capacity() - rec.runs.len()) * size_of::<Run>();
++                    rec.text.shrink_to_fit();
++                    rec.runs.shrink_to_fit();
++                }
++                Content::Packed(p) => {
++                    counts[1] += 1;
++                    if let glyphs::Packed::Heap(v) = p {
++                        slack += v.capacity() - v.len();
++                        v.shrink_to_fit();
++                    }
++                }
++                Content::Patch { .. } => counts[2] += 1,
++            }
++        }
++        (slack, counts)
++    }
++}
+--- a/src/engine/native.rs
++++ b/src/engine/native.rs
+@@ -1043,3 +1043,8 @@
+         result
+     }
+ }
++impl NativeEngine {
++    pub(crate) fn idle_probe(&mut self) -> (usize, [usize; 3]) {
++        self.primary_grid_mut().idle_probe()
++    }
++}
+--- a/src/terminal.rs
++++ b/src/terminal.rs
+@@ -241,3 +241,11 @@
+         match a {}
+     }
+ }
++impl Terminal {
++    pub fn engine(&mut self) -> &mut NativeEngine {
++        &mut self.engine
++    }
++    pub fn idle_probe(&mut self) -> (usize, [usize; 3]) {
++        self.engine.idle_probe()
++    }
++}
+--- /dev/null
++++ b/examples/idle_probe.rs
+@@ -0,0 +1,84 @@
++use lipan_vt::{Terminal, integration::DecodedHistorySnapshot};
++use std::fmt::Write as _;
++use std::time::Instant;
++fn pss() -> i64 {
++    std::fs::read_to_string("/proc/self/smaps_rollup")
++        .unwrap()
++        .lines()
++        .find(|line| line.starts_with("Pss:"))
++        .unwrap()
++        .split_whitespace()
++        .nth(1)
++        .unwrap()
++        .parse()
++        .unwrap()
++}
++pub const ROLLOVER_BATCH_LINES: usize = 1_000;
++
++/// Format one batch of `ROLLOVER_BATCH_LINES` rollover lines into an existing `String`
++/// buffer so memory sampling measures only terminal storage.
++pub fn write_rollover_batch(case: &str, start_line: usize, buf: &mut String) {
++    buf.clear();
++    let tail = "x".repeat(90);
++    for offset in 0..ROLLOVER_BATCH_LINES {
++        let r = start_line + offset;
++        match case {
++            "mem-styled-50k" => {
++                let _ = write!(
++                    buf,
++                    "\x1b[38;2;{};{};{}m{r:07} {tail}\x1b[0m\r\n",
++                    r % 255,
++                    (r / 255) % 255,
++                    (r / 65_536) % 255
++                );
++            }
++            "mem-ascii-50k" => {
++                let _ = write!(buf, "{r:07} {tail}\r\n");
++            }
++            other => panic!("unknown memory case: {other}"),
++        }
++    }
++}
++fn main() {
++    let case = std::env::args().nth(1).unwrap();
++    let mut batch = String::with_capacity(160 * 1024);
++    write_rollover_batch(&case, 0, &mut batch);
++    let base = pss();
++    let mut t = Terminal::new(40, 120, 50000);
++    for step in (0..350000).step_by(1000) {
++        write_rollover_batch(&case, step, &mut batch);
++        for chunk in batch.as_bytes().chunks(4096) {
++            t.feed(chunk);
++        }
++    }
++    let before = pss() - base;
++    let now = Instant::now();
++    let (slack, counts) = t.idle_probe();
++    let shrink = now.elapsed().as_micros();
++    let after = pss() - base;
++    let now = Instant::now();
++    let mut buf = Vec::new();
++    assert!(t.engine().write_history_snapshot(&mut buf).unwrap());
++    let enc = now.elapsed().as_micros();
++    let now = Instant::now();
++    let mut decoded = DecodedHistorySnapshot::decode(&buf).unwrap();
++    let mut restored = Terminal::new(40, 120, 50000);
++    restored
++        .engine()
++        .prepend_history_snapshot_step(&mut decoded, None)
++        .unwrap();
++    let dec = now.elapsed().as_micros();
++    assert_eq!(restored.history_size(), 50000);
++    for i in 0..50000 {
++        let a = t.row(i).unwrap();
++        let b = restored.row(i).unwrap();
++        assert_eq!(a.cells(), b.cells());
++        assert_eq!(a.wrapped(), b.wrapped());
++    }
++    println!(
++        "{case} {counts:?} {before} {after} {slack} {shrink} {} {} {enc} {dec}",
++        str::from_utf8(&buf[..4]).unwrap(),
++        buf.len()
++    );
++    std::fs::write(format!("{case}.bin"), buf).unwrap();
++}

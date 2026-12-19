@@ -15,7 +15,10 @@ other operating systems and input latency were outside this check.
 
 ## Reproduce
 
-Use fresh checkouts at the revisions above. In Rozi, put a
+The original framework revision is a local migration checkpoint.
+Its engine is preserved at [3eb0745](https://github.com/tui-lipan/lipan-vt/tree/3eb074587acc94f66a3fe8c572afe2bc73c12118).
+For a new run use a checkout of tui-lipan with the 0.2 integration and the
+Rozi revision above. In Rozi, put a
 `[patch.crates-io]` entry `tui-lipan = { path = "/absolute/path/to/tui-lipan" }`
 in `.cargo/config.toml`. Build both clients together with Rust 1.96.1.
 Check both generated lockfiles for the local lipan-vt version.

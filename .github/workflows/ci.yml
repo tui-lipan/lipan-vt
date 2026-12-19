@@ -14,7 +14,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup default stable
       - run: cargo test --locked
       - run: cargo test --locked --all-features
@@ -22,7 +22,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup default 1.96.0
       - run: rustup component add clippy rustfmt
       - run: cargo fmt --all --check
@@ -32,6 +32,7 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo check --locked --target wasm32-unknown-unknown --all-features --lib
+      - run: cargo check --locked --manifest-path web/Cargo.toml --target wasm32-unknown-unknown
       - name: Guard engine independence
         run: |
           cargo tree --locked -e normal --all-features --prefix none > dependencies.txt
@@ -40,7 +41,7 @@ jobs:
   qualification:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./qualification/run.sh 2000
       - run: rustup toolchain install nightly --profile minimal
       - run: cargo install cargo-fuzz --locked

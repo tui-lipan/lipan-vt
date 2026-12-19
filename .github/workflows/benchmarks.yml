@@ -1,0 +1,37 @@
+name: Competitive benchmarks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
+      - benches/standalone-vt/crates/**
+      - benches/standalone-vt/*.py
+      - benches/standalone-vt/Cargo.lock
+      - .github/workflows/benchmarks.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29
+        with:
+          version: 0.17.1
+          use-cache: false
+      - run: cargo test --locked --manifest-path benches/standalone-vt/Cargo.toml
+      - name: Compare all engines on one available logical CPU
+        run: |
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          python3 benches/standalone-vt/run.py --build --cpu "$cpu"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: four-engines-${{ github.sha }}
+          path: target/standalone-vt-results/
+          if-no-files-found: error

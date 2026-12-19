@@ -1,0 +1,25 @@
+input	max_chunk	input_bytes	lipan_mib_s	alacritty_mib_s	ghostty_mib_s	rio_mib_s	leader	lipan_vs_rio	excluded_from_ranking
+nvim	31	2157184	313.33	175.39	262.50	287.13	lipan-vt	1.09x	none
+nvim	8191	2157184	562.28	252.46	363.73	438.65	lipan-vt	1.28x	none
+nvim	15	2157184	244.71	146.03	217.17	241.14	lipan-vt	1.01x	none
+nvim	63	2157184	374.73	199.07	292.74	322.83	lipan-vt	1.16x	none
+btop	31	2304896	240.48	182.21	187.29	202.33	lipan-vt	1.19x	none
+btop	8191	2304896	323.14	262.51	328.24	344.05	rio-vt	0.94x	none
+btop	15	2304896	198.01	149.10	156.47	173.84	lipan-vt	1.14x	none
+btop	63	2304896	275.96	206.71	208.52	228.71	lipan-vt	1.21x	none
+mixed	31	4194820	221.42	177.85	227.52	221.34	libghostty-vt	1.00x	none
+mixed	8191	4194820	499.31	221.00	282.40	292.82	lipan-vt	1.71x	none
+mixed	15	4194820	191.89	166.38	189.17	195.67	rio-vt	0.98x	none
+mixed	63	4194820	271.39	188.41	246.16	242.01	lipan-vt	1.12x	none
+plain	31	4194322	479.30	171.18	451.21	412.82	lipan-vt	1.16x	none
+plain	8191	4194322	2602.83	248.14	2019.74	1314.61	lipan-vt	1.98x	none
+plain	15	4194322	303.47	143.84	303.78	276.75	libghostty-vt	1.10x	none
+plain	63	4194322	728.79	196.88	615.37	571.34	lipan-vt	1.28x	none
+cjk	31	4455000	160.04	186.19	280.98	219.79	libghostty-vt	0.73x	none
+cjk	8191	4455000	1162.50	262.97	788.44	896.69	lipan-vt	1.30x	none
+cjk	15	4455000	128.17	164.20	195.38	164.54	libghostty-vt	0.78x	none
+cjk	63	4455000	209.80	212.87	355.86	296.71	libghostty-vt	0.71x	none
+emoji	31	3500008	84.63	141.28	95.49	78.36	libghostty-vt	1.08x	alacritty_terminal: no DEC 2027 grapheme clustering
+emoji	8191	3500008	188.12	205.12	131.56	105.73	lipan-vt	1.78x	alacritty_terminal: no DEC 2027 grapheme clustering
+emoji	15	3500008	74.12	124.27	84.01	73.28	libghostty-vt	1.01x	alacritty_terminal: no DEC 2027 grapheme clustering
+emoji	63	3500008	107.40	160.45	102.57	85.85	lipan-vt	1.25x	alacritty_terminal: no DEC 2027 grapheme clustering

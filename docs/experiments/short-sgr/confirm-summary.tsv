@@ -1,0 +1,17 @@
+case	unit	baseline	candidate
+fixed mixed 64	MiB/s	214.28	210.16
+fixed plain 4096	MiB/s	1386.76	1347.70
+fixed mixed 4096	MiB/s	274.02	266.40
+fixed cjk 64	MiB/s	106.13	180.05
+fixed plain 256	MiB/s	918.35	899.80
+fixed plain 512	MiB/s	711.39	675.64
+fixed plain 1024	MiB/s	903.66	902.40
+fixed mixed 16	MiB/s	189.29	182.89
+fixed mixed 128	MiB/s	204.18	227.30
+fixed mixed 512	MiB/s	216.68	211.70
+fixed mixed 1024	MiB/s	196.09	196.98
+fixed bare 16	MiB/s	158.95	159.29
+variable mixed 8191 56789123	MiB/s	285.34	279.92
+variable cjk 31 56789123	MiB/s	74.92	91.27
+app-single git	us	6.46	6.66
+latency lat-ascii-1b	ns/write	25.18	22.87

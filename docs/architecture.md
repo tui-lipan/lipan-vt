@@ -28,3 +28,30 @@ damage and replies. The [historical reports](https://github.com/tui-lipan/tui-li
 distinguish live output from restore fidelity, visible markers from complete
 scrollback, and engine throughput from loaded PTY latency. Keep these endpoints
 separate. Record compiler, machine, rotations and exclusions with measurements.
+
+## Current implementation
+
+The core has no emulator or VT parser dependencies. A private streaming
+decoder keeps the exact state for ESC, CSI, DCS, OSC, discarded strings and
+UTF-8 recovery. It shares parameters with SGR. The run scanner can resume
+immediately after a final byte. Use `integration::semantic::SemanticParser`
+with `advance_until_anchor` to observe a separate grid in stream order.
+
+### Optional capabilities
+
+* The [browser example](../web/) runs the same crate with a separate binding
+  package. It demonstrates byte input, ordered replies and a resizable text grid.
+* The existing history snapshot uses TLNH or TLVH with a bounded decoder.
+  `NativeEngine::write_history_snapshot` returns false if the host must use
+  replay. Decode with `DecodedHistorySnapshot::decode` and prepend in bounded
+  steps to an engine of matching width. This is incremental restoration of one
+  history snapshot. Sending deltas between snapshots would require a baseline
+  identity and explicit handling of evictions and reflow.
+* Keyboard and mouse encoders still live in tui-lipan. Moving them requires
+  a portable event model covering Kitty flags, layout alternatives, modifiers,
+  repeat and release, plus cell and pixel mouse coordinates. Validate against
+  the framework's existing protocol cases before exporting a second API.
+* A C interface would require a separate binding crate with ownership,
+  threading, panic and row-lifetime contracts. The safe Rust core exposes no
+  C ABI. Stabilizing a borrowed cell layout before measuring FFI consumers
+  would constrain future grid changes.

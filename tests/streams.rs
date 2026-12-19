@@ -673,3 +673,20 @@ fn short_han_runs_commit_once_across_invalid_and_non_han_suffixes() {
         }
     }
 }
+
+#[test]
+fn same_row_moves_merge_both_cursor_positions_with_cell_edits() {
+    let mut term = Terminal::new(1, 9, 0);
+    term.feed(b"\x1b[8G");
+    term.take_damage();
+    term.feed(b"\x1b[2Gx\x1b[4G");
+    assert_eq!(
+        term.take_damage(),
+        TerminalDamage::Rows(vec![lipan_vt::DamagedRow {
+            row: 0,
+            left: 1,
+            right: 7
+        }])
+    );
+    assert_eq!(term.take_damage(), TerminalDamage::None);
+}

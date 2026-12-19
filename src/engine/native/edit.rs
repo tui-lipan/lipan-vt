@@ -15,12 +15,23 @@ impl Cell {
     // Avoid cloning and dropping a reference to the same style per cell.
     pub(super) fn fill_blanks(&self, cells: &mut [Cell]) {
         if let Some(style) = &self.style {
-            for cell in cells {
+            let clear = |cell: &mut Cell| {
                 cell.c = ' ';
                 cell.flags = 0;
                 if !cell.style.as_ref().is_some_and(|s| Rc::ptr_eq(s, style)) {
                     cell.style = Some(Rc::clone(style));
                 }
+            };
+            // Group the common colored erase loop so independent style
+            // pointer checks can run together on a long row.
+            let (groups, tail) = cells.as_chunks_mut::<4>();
+            for group in groups {
+                for cell in group {
+                    clear(cell);
+                }
+            }
+            for cell in tail {
+                clear(cell);
             }
         } else {
             for cell in cells {

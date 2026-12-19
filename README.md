@@ -52,7 +52,7 @@ Alacritty adapter now lives in tui-lipan under its `terminal` feature.
 
 ## Standalone benchmarks
 
-The [four-engine benchmark](https://github.com/tui-lipan/tui-lipan/tree/main/benches/standalone-vt)
+The [four-engine benchmark](https://github.com/tui-lipan/lipan-vt/tree/main/benches/standalone-vt)
 runs lipan-vt, alacritty_terminal, libghostty-vt and rio-vt in separate release
 executables. It measures the engine directly, without PTY transport or rendering.
 
@@ -62,5 +62,31 @@ were ranked. It also used the least active memory in both history tests.
 Ghostty used less memory after idle compression. Rio led on 64-byte Japanese
 reads and Alacritty led on one-byte ASCII writes.
 
-See the [raw trials and summaries](https://github.com/tui-lipan/tui-lipan/tree/main/benches/standalone-vt/results)
+See the [raw trials and summaries](https://github.com/tui-lipan/lipan-vt/tree/main/benches/standalone-vt/results)
 for per-case medians, engine versions, verification and exclusions.
+
+## Try it locally
+
+Use Rust 1.96 or later. From a checkout run the examples below.
+
+```sh
+cargo run --example inspect
+printf 'first\r\nsecond' | cargo run --quiet --example replay
+```
+
+The [inspection example](https://github.com/tui-lipan/lipan-vt/blob/main/examples/inspect.rs)
+shows how to skip wide spacers. The replay example accepts binary stdin and
+prints the retained rows. An interactive host should service replies during
+each read and set a deadline for synchronized output.
+
+## Resources
+
+The parser limits OSC to 4 MiB, drops oversized commands through their
+terminator and bounds CSI/DCS headers to 32 numeric slots and two markers.
+Synchronized output commits at 2 MiB. Choose geometry and scrollback limits
+for your memory budget. Links and styles have variable size.
+
+- [Architecture and baseline](https://github.com/tui-lipan/lipan-vt/blob/main/docs/architecture.md)
+- [Differential tests and fuzzing](https://github.com/tui-lipan/lipan-vt/tree/main/qualification)
+- [Contributing and releases](https://github.com/tui-lipan/lipan-vt/blob/main/CONTRIBUTING.md)
+- [MPL-2.0](https://github.com/tui-lipan/lipan-vt/blob/main/LICENSE) and [attribution](https://github.com/tui-lipan/lipan-vt/blob/main/NOTICE.md)

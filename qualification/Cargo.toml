@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "lipan-vt-qualification"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+lipan-vt = { path = "..", features = ["image-placeholders"] }
+reference = { path = "target/crates/lipan-vt", features = ["image-placeholders"] }
+
+[[bin]]
+name = "compare"
+path = "compare.rs"

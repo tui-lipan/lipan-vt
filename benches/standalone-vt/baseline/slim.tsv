@@ -1,0 +1,56 @@
+case	unit	binary	rotation	value	state
+fixed cjk 64	MiB/s	baseline	0	188.2543	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	0	135.2851	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	0	1329.8805	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 1024	MiB/s	baseline	0	1591.6330	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 4096	MiB/s	baseline	0	516.7956	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed cjk 4096	MiB/s	baseline	0	1020.2420	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+latency lat-ascii-1b	ns/write	baseline	0	13.40	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-cjk-3b	ns/write	baseline	0	26.46	39,44,1,518e7af27365d6b9,8c75d7abed892ce6,true
+latency lat-styled-small	ns/write	baseline	0	36.19	39,30,1,0fb97e982b5839e9,86d383aa72464903,true
+memory mem-ascii-50k	KiB	baseline	0	3684	50000,50039,5777314636d22849,ok
+memory mem-styled-50k	KiB	baseline	0	18192	50000,50039,5777314636d22849,ok
+fixed cjk 64	MiB/s	baseline	1	190.0708	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	1	137.3429	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	1	1307.9273	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 1024	MiB/s	baseline	1	1628.0769	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 4096	MiB/s	baseline	1	500.6984	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed cjk 4096	MiB/s	baseline	1	980.4665	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+latency lat-ascii-1b	ns/write	baseline	1	13.41	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-cjk-3b	ns/write	baseline	1	26.51	39,44,1,518e7af27365d6b9,8c75d7abed892ce6,true
+latency lat-styled-small	ns/write	baseline	1	36.50	39,30,1,0fb97e982b5839e9,86d383aa72464903,true
+memory mem-ascii-50k	KiB	baseline	1	3688	50000,50039,5777314636d22849,ok
+memory mem-styled-50k	KiB	baseline	1	18192	50000,50039,5777314636d22849,ok
+fixed cjk 64	MiB/s	baseline	2	185.2808	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	2	136.7773	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	2	1332.6678	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 1024	MiB/s	baseline	2	1681.3287	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 4096	MiB/s	baseline	2	502.3310	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed cjk 4096	MiB/s	baseline	2	1013.1415	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+latency lat-ascii-1b	ns/write	baseline	2	13.08	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-cjk-3b	ns/write	baseline	2	26.31	39,44,1,518e7af27365d6b9,8c75d7abed892ce6,true
+latency lat-styled-small	ns/write	baseline	2	37.00	39,30,1,0fb97e982b5839e9,86d383aa72464903,true
+memory mem-ascii-50k	KiB	baseline	2	3684	50000,50039,5777314636d22849,ok
+memory mem-styled-50k	KiB	baseline	2	18192	50000,50039,5777314636d22849,ok
+fixed cjk 64	MiB/s	baseline	3	188.9910	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	3	136.5020	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	3	1259.6031	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 1024	MiB/s	baseline	3	1634.0347	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 4096	MiB/s	baseline	3	522.0168	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed cjk 4096	MiB/s	baseline	3	1026.2415	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+latency lat-ascii-1b	ns/write	baseline	3	13.71	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-cjk-3b	ns/write	baseline	3	26.57	39,44,1,518e7af27365d6b9,8c75d7abed892ce6,true
+latency lat-styled-small	ns/write	baseline	3	36.73	39,30,1,0fb97e982b5839e9,86d383aa72464903,true
+memory mem-ascii-50k	KiB	baseline	3	3684	50000,50039,5777314636d22849,ok
+memory mem-styled-50k	KiB	baseline	3	18256	50000,50039,5777314636d22849,ok
+fixed cjk 64	MiB/s	baseline	4	189.1166	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+variable cjk 31 56789123	MiB/s	baseline	4	136.8703	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+fixed plain 512	MiB/s	baseline	4	1287.2723	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed plain 1024	MiB/s	baseline	4	1629.3196	2000,39,0,1,5d65ee288cb1f46d,123a5fb9006de605,ef723126e02c8bb5,ok
+fixed mixed 4096	MiB/s	baseline	4	514.6932	2000,39,0,1,e0c43bf3e1cf0549,d9332c42a28cd959,0dfd0f3ec2c8741b,na
+fixed cjk 4096	MiB/s	baseline	4	1017.0265	2000,39,0,1,fc2dccf42e36d58e,47cb30da03316946,1b65a9026d53fad6,ok
+latency lat-ascii-1b	ns/write	baseline	4	12.85	39,0,1,23c7d4b852bbfc5b,8c18097398d94492,true
+latency lat-cjk-3b	ns/write	baseline	4	30.17	39,44,1,518e7af27365d6b9,8c75d7abed892ce6,true
+latency lat-styled-small	ns/write	baseline	4	36.69	39,30,1,0fb97e982b5839e9,86d383aa72464903,true
+memory mem-ascii-50k	KiB	baseline	4	3684	50000,50039,5777314636d22849,ok
+memory mem-styled-50k	KiB	baseline	4	18192	50000,50039,5777314636d22849,ok

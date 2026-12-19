@@ -1,0 +1,11 @@
+[package]
+name = "bench-ghostty"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ghostty-vt-sys = { package = "tui-lipan-ghostty-vt-sys", version = "=0.3.2" }
+standalone-vt-common = { path = "../common" }

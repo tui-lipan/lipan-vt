@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - run: cargo test --locked
+      - run: cargo test --locked --all-features
+      - run: cargo run --locked --example inspect
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default 1.96.0
+      - run: rustup component add clippy rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo doc --locked --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo check --locked --target wasm32-unknown-unknown --all-features --lib
+      - name: Guard engine independence
+        run: |
+          cargo tree --locked -e normal --all-features --prefix none > tree
+          if grep -E '^(vte|alacritty_terminal|rio-vt|tui-lipan|tui-lipan-ghostty-vt-sys|portable-pty) ' tree; then exit 1; fi
+      - run: cargo package --locked
+  qualification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./qualification/run.sh 2000
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo install cargo-fuzz --locked
+      - run: |
+          mkdir -p fuzz/corpus/stream
+          cp qualification/target/tests/fixtures/terminal-corpus/*.vt fuzz/corpus/stream/
+          cargo +nightly fuzz run stream -- -seed=849 -runs=10000 -max_len=2048

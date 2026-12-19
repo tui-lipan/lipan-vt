@@ -34,8 +34,8 @@ jobs:
       - run: cargo check --locked --target wasm32-unknown-unknown --all-features --lib
       - name: Guard engine independence
         run: |
-          cargo tree --locked -e normal --all-features --prefix none > tree
-          if grep -E '^(vte|alacritty_terminal|rio-vt|tui-lipan|tui-lipan-ghostty-vt-sys|portable-pty) ' tree; then exit 1; fi
+          cargo tree --locked -e normal --all-features --prefix none > dependencies.txt
+          if grep -E '^(vte|alacritty_terminal|rio-vt|tui-lipan|tui-lipan-ghostty-vt-sys|portable-pty) ' dependencies.txt; then exit 1; fi
       - run: cargo package --locked
   qualification:
     runs-on: ubuntu-latest

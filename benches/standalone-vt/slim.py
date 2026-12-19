@@ -2,6 +2,7 @@
 """Compare local bench-lipan binaries using short, repeatable workloads."""
 import argparse
 import csv
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -44,8 +45,11 @@ def main():
     parser.add_argument("--cpu", type=int, default=6)
     parser.add_argument("--rotations", type=int, default=5)
     parser.add_argument("--all", action="store_true", help="Compare every workload")
+    parser.add_argument("--filter", type=re.compile, help="Regular expression matching the case name")
     args = parser.parse_args()
-    workloads = list(cases(args.all))
+    workloads = [c for c in cases(args.all) if not args.filter or args.filter.search(c[0])]
+    if not workloads:
+        parser.error("no matching cases")
     if args.rotations < 1:
         parser.error("--rotations must be positive")
 

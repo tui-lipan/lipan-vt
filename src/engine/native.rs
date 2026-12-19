@@ -450,16 +450,10 @@ impl NativeEngine {
         const LIMIT: usize = 2 * 1024 * 1024;
         // A synchronized update can span many short reads. Even a
         // split terminator must end in 'l' (DECRST) or 'c' (RIS).
-        // On tiny fragments two inline searches cost less than dispatch
-        // to the vectorized two-byte search.
         if self.state.sync
             && bytes.len() <= 256
             && self.held.len() + bytes.len() < LIMIT
-            && if bytes.len() < 16 {
-                !bytes.contains(&b'l') && !bytes.contains(&b'c')
-            } else {
-                memchr::memchr2(b'l', b'c', bytes).is_none()
-            }
+            && memchr::memchr2(b'l', b'c', bytes).is_none()
         {
             self.held.extend_from_slice(bytes);
             let step = self.state.take_step();
@@ -740,13 +734,15 @@ impl TerminalEngine for NativeEngine {
                 s.print_ascii(bytes);
             }
         } else {
-            // Alternating UTF-8 glyphs and escapes would hand the same run
-            // from the short parser to the dispatcher. On larger fragments
-            // a word-sized ASCII check is cheaper than starting twice.
+            // Tiny fragments rarely contain a whole pair of RGB commands.
+            // On longer reads keep alternating escapes and Unicode glyphs
+            // together so the run parser can combine their color changes.
             if bytes.len() <= 128
                 && !self.state.sync
                 && self.parser.in_ground()
-                && (bytes.len() <= parser::STASH || bytes.is_ascii())
+                && (bytes.len() <= 32
+                    || bytes.is_ascii()
+                    || (bytes.len() <= parser::STASH && !bytes.contains(&0x1b)))
             {
                 bytes = self.parser.short_prefix(&mut self.state, bytes);
             }

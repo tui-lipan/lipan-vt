@@ -32,7 +32,7 @@ fn successive_truecolor_changes_preserve_prior_cells_and_other_attributes() {
     // Compound settings must still apply the final attribute. An invalid
     // component leaves the previous color intact.
     input += "\x1b[38;2;001;2;3;1m\x1b[48;2;0;256;0my";
-    for chunk in [1, 13, 16, input.len()] {
+    for chunk in [1, 13, 16, 32, 33, 64, input.len()] {
         let mut term = Terminal::new(1, 40, 0);
         for part in input.as_bytes().chunks(chunk) {
             term.feed(part);

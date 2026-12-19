@@ -1053,14 +1053,31 @@ impl Saved {
         // Long unchanged spans can be compared a word at a time. Here
         // a byte offset also gives the edit column, even in a styled row.
         let mut n = 0;
-        while i < new.len() {
-            i += reflow::common_prefix(&old[i..], &new[i..]);
-            if i == new.len() {
-                break;
+        for (&a, &b) in old[i..]
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .zip(new[i..].as_chunks::<8>().0)
+        {
+            let xor = u64::from_le_bytes(a) ^ u64::from_le_bytes(b);
+            // The XOR of two ASCII bytes is at most 127. Adding 127 sets
+            // the high bit for every change without carrying across bytes.
+            let mut mask = (xor + 0x7f7f7f7f7f7f7f7f) & 0x8080808080808080;
+            while mask != 0 {
+                let col = i + (mask.trailing_zeros() / 8) as usize;
+                *edits.columns.get_mut(n)? = col as u16;
+                edits.chars[n] = char::from(new[col]);
+                n += 1;
+                mask &= mask - 1;
             }
-            *edits.columns.get_mut(n)? = i as u16;
-            edits.chars[n] = char::from(new[i]);
-            n += 1;
+            i += 8;
+        }
+        while i < new.len() {
+            if old[i] != new[i] {
+                *edits.columns.get_mut(n)? = i as u16;
+                edits.chars[n] = char::from(new[i]);
+                n += 1;
+            }
             i += 1;
         }
         Some(self.patched(edits, wrapped))

@@ -771,3 +771,25 @@ fn rollover_archives_changing_text_and_keeps_sparse_patches() {
         }
     }
 }
+
+#[test]
+fn ascii_patch_detects_six_edits_across_word_boundaries_and_tail() {
+    let mut grid = Grid::new(1, 80, 2);
+    let mut line = [b' '; 67];
+    line[66] = b'a';
+    grid.save_ascii(str::from_utf8(&line).unwrap(), &[], false);
+    for col in [32, 39, 40, 41, 63, 66] {
+        line[col] = b'_';
+    }
+    grid.save_ascii(str::from_utf8(&line).unwrap(), &[], false);
+    let Content::Patch { edits, .. } = &grid.history[1].data else {
+        panic!("six edits fit inline");
+    };
+    assert_eq!(edits.columns, [32, 39, 40, 41, 63, 66]);
+    line[65] = b'7';
+    grid.save_ascii(str::from_utf8(&line).unwrap(), &[], false);
+    assert!(matches!(grid.history[1].data, Content::Full(_)));
+    for (cell, byte) in grid.row(1).iter().zip(line) {
+        assert_eq!(cell.c, char::from(byte));
+    }
+}

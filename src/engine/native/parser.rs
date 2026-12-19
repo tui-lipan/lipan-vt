@@ -308,7 +308,19 @@ impl BoundedParser {
 
     // A cut scalar followed by another cut scalar is common on tiny
     // reads. Keep that suffix in the same buffer for the next read.
+    #[inline(never)]
     fn printable_prefix(state: &mut super::State, buffer: &[u8]) -> Option<usize> {
+        // A short read often continues the same run of ideographs.
+        // Leave an incomplete final scalar in the ordinary stash.
+        if matches!(buffer.first(), Some(0xe4..=0xe9)) {
+            let (triples, tail) = buffer.as_chunks::<3>();
+            if !triples.is_empty()
+                && (tail.is_empty() || partial(tail))
+                && state.append_han(triples)
+            {
+                return Some(buffer.len() - tail.len());
+            }
+        }
         // A truncated scalar is common on tiny reads. Utf8Chunks returns
         // the validated prefix without a second UTF-8 pass.
         let chunk = buffer.utf8_chunks().next()?;

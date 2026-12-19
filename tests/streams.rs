@@ -650,3 +650,26 @@ fn short_named_colors_preserve_other_attributes_and_links() {
         }
     }
 }
+
+#[test]
+fn short_han_runs_commit_once_across_invalid_and_non_han_suffixes() {
+    for suffix in [
+        "一\u{9fff}\x1b[b".as_bytes(),
+        "日本語\u{301}!".as_bytes(),
+        "東京あ".as_bytes(),
+        b"\xe6\x97\xa5\xe5\x80x",
+        b"\xe6\x97\xa5\xe5x\x80",
+    ] {
+        let mut whole = Terminal::new(1, 24, 0);
+        let mut input = "界".as_bytes().to_vec();
+        input.extend_from_slice(suffix);
+        whole.feed(&input);
+        for cut in 3..=input.len() {
+            let mut split = Terminal::new(1, 24, 0);
+            split.feed(&input[..cut]);
+            split.feed(&input[cut..]);
+            assert_eq!(split.text(), whole.text(), "cut {cut}, input {input:?}");
+            assert_eq!(split.cursor(), whole.cursor());
+        }
+    }
+}

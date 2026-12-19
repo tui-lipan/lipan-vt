@@ -741,6 +741,54 @@ impl State {
 }
 
 impl Grid {
+    // Continue an unread compact row ending in a Han ideograph and its
+    // spacer. Check UTF-8 while appending. A non-Han or malformed triple
+    // leaves the whole fragment to the normal decoder, including any
+    // combining marks that need the full prefix as context.
+    #[inline]
+    pub(in super::super) fn append_han(&mut self, triples: &[[u8; 3]]) -> Option<(usize, char)> {
+        let end = self.x + triples.len() * 2;
+        if self.pending_wrap || end > self.cols {
+            return None;
+        }
+        let cached = self.live[self.y].cached.as_mut()?;
+        let super::LiveText::Encoded(out) = &mut cached.text else {
+            return None;
+        };
+        if self.x != cached.used
+            || !cached.runs.is_empty()
+            || cached.deferred.as_ref()?.get().is_some()
+            || !matches!(
+                out.as_bytes().last_chunk::<4>(),
+                Some([0xe5..=0xe9, _, _, 0] | [0xe4, 0xb8..=0xbf, _, 0])
+            )
+        {
+            return None;
+        }
+        let start = out.len();
+        out.reserve(triples.len() * 4);
+        let mut last = None;
+        for &[a, b, c] in triples {
+            if !(matches!(a, 0xe5..=0xe9) || a == 0xe4 && b >= 0xb8)
+                || (b & 0xc0) != 0x80
+                || (c & 0xc0) != 0x80
+            {
+                out.truncate(start);
+                return None;
+            }
+            // These lead bytes and continuations give U+4E00..=U+9FFF.
+            let scalar = char::from_u32(
+                (u32::from(a & 15) << 12) | (u32::from(b & 63) << 6) | u32::from(c & 63),
+            )
+            .expect("validated Han ideograph");
+            last = Some(scalar);
+            out.push(scalar);
+            out.push(CONTINUATION);
+        }
+        cached.used = end;
+        Some((end, last?))
+    }
+
     // Leave overstrikes, wraps and uncertain cluster boundaries to editing.
     pub(in super::super) fn append_letters(&mut self, text: &str) -> Option<usize> {
         let line = &mut self.live[self.y];

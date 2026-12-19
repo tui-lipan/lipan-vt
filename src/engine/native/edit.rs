@@ -263,16 +263,25 @@ impl State {
         }
     }
 
+    pub(super) fn append_han(&mut self, triples: &[[u8; 3]]) -> bool {
+        self.append_unstyled(|grid| grid.append_han(triples))
+    }
+
     pub(super) fn append_letters(&mut self, text: &str) -> bool {
+        self.append_unstyled(|grid| Some((grid.append_letters(text)?, text.chars().next_back()?)))
+    }
+
+    #[inline]
+    fn append_unstyled(&mut self, append: impl FnOnce(&mut Grid) -> Option<(usize, char)>) -> bool {
         let grid = &mut self.screen.grid;
         if !self.insert
             && !self.screen.charsets[self.screen.charset]
             && self.screen.pen.flags == 0
             && self.screen.pen.style.is_none()
-            && let Some(end) = grid.append_letters(text)
+            && let Some((end, last)) = append(grid)
         {
             self.width_recovery = None;
-            self.last = text.chars().next_back();
+            self.last = Some(last);
             let (x, y) = (grid.x, grid.y);
             self.end_run(end);
             self.damage(y, x, end - 1);

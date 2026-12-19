@@ -688,9 +688,10 @@ impl TerminalEngine for NativeEngine {
     fn feed<O: EngineObserver>(&mut self, mut bytes: &[u8], observer: &mut O) -> GridStep {
         // A short text read needs no escape dispatcher or ASCII staging
         // buffer. Report its grid step exactly as Dispatch::flush would.
-        if self.in_ground()
-            && let Some(runs) = parser::short_ascii(bytes, &mut [0; 16])
-        {
+        let ground = self.in_ground();
+        if ground && matches!(bytes, [32..=126]) {
+            self.state.print_ascii(bytes);
+        } else if ground && let Some(runs) = parser::short_ascii(bytes, &mut [0; 16]) {
             let s = &mut self.state;
             debug_assert!(!s.dcs.has_pending());
             for &len in runs {
@@ -721,10 +722,12 @@ impl TerminalEngine for NativeEngine {
             // Alternating UTF-8 glyphs and escapes would hand the same run
             // from the short parser to the dispatcher. On larger fragments
             // a word-sized ASCII check is cheaper than starting twice.
-            if bytes.len() <= parser::STASH
+            if bytes.len() <= 128
                 && !self.state.sync
                 && self.parser.in_ground()
-                && (bytes.len() < 16 || bytes.is_ascii() || !bytes.contains(&0x1b))
+                && (bytes.len() < 16
+                    || bytes.is_ascii()
+                    || (bytes.len() <= parser::STASH && !bytes.contains(&0x1b)))
             {
                 bytes = self.parser.short_prefix(&mut self.state, bytes);
             }

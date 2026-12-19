@@ -301,6 +301,17 @@ impl BoundedParser {
     #[inline]
     fn sgr_end(bytes: &[u8], old: usize) -> usize {
         let mut end = old.max(2);
+        // Each parameter byte has a high nibble of 3 and a low nibble
+        // below 12. Bits 3 and 2 are both set exactly for 12 through 15.
+        while let Some(chunk) = bytes[end..].first_chunk::<8>() {
+            let word = u64::from_le_bytes(*chunk);
+            let invalid = ((word ^ 0x3030303030303030) & 0xf0f0f0f0f0f0f0f0)
+                | (word & (word << 1) & 0x0808080808080808);
+            if invalid != 0 {
+                return end + invalid.trailing_zeros() as usize / 8;
+            }
+            end += 8;
+        }
         while end < bytes.len() && (b'0'..=b';').contains(&bytes[end]) {
             end += 1;
         }
@@ -369,11 +380,11 @@ impl BoundedParser {
                     break;
                 }
                 let end = Self::sgr_end(bytes, 2);
-                if end == bytes.len() {
+                if end == bytes.len() && end <= STASH {
                     self.stash.extend_from_slice(bytes);
                     return &[];
                 }
-                if bytes[end] != b'm' {
+                if bytes.get(end) != Some(&b'm') {
                     break;
                 }
                 state.apply_sgr(&bytes[2..end]);

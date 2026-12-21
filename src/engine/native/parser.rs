@@ -17,6 +17,18 @@ pub(super) struct BoundedParser {
     pub(super) stash: Vec<u8>,
 }
 
+pub(super) const SYNC_LIMIT: usize = 2 * 1024 * 1024;
+
+// A tiny read costs less to scan directly than dispatching memchr.
+#[inline]
+pub(super) fn may_end_sync(bytes: &[u8]) -> bool {
+    if bytes.len() < 16 {
+        bytes.iter().any(|b| matches!(b, b'l' | b'c'))
+    } else {
+        memchr::memchr2(b'l', b'c', bytes).is_some()
+    }
+}
+
 // Check RIS and DECRST. Stop looking back at the previous final
 // byte, even across a read boundary, so each byte is scanned at most once.
 pub(super) fn sync_end(held: &[u8], input: &[u8]) -> Option<usize> {
@@ -117,7 +129,7 @@ fn backspaces(bytes: &[u8]) -> usize {
 // The high bit of the original byte excludes non-ASCII and any carry
 // across lanes can only occur in a word we already have to reject.
 #[inline]
-fn ascii_prefix(bytes: &[u8]) -> usize {
+pub(super) fn ascii_prefix(bytes: &[u8]) -> usize {
     let mut i = 0;
     if bytes.len() >= 8 && (32..127).contains(&bytes[0]) {
         for &chunk in bytes.as_chunks::<8>().0 {
@@ -306,20 +318,33 @@ impl BoundedParser {
         matches!(*b, 0..=31 | 127 | 0xc2)
     }
 
-    // A cut scalar followed by another cut scalar is common on tiny
-    // reads. Keep that suffix in the same buffer for the next read.
-    fn printable_prefix(state: &mut super::State, buffer: &[u8]) -> Option<usize> {
-        // A short read often continues the same run of ideographs.
-        // Leave an incomplete final scalar in the ordinary stash.
-        if matches!(buffer.first(), Some(0xe4..=0xe9)) {
-            let (triples, tail) = buffer.as_chunks::<3>();
-            if !triples.is_empty()
-                && (tail.is_empty() || partial(tail))
-                && state.append_han(triples)
-            {
-                return Some(buffer.len() - tail.len());
-            }
+    // Return the printed byte count and the first delimiter (or read end).
+    // An incomplete scalar between them belongs in the stash only if the
+    // read ended there. A delimiter breaking a scalar needs the decoder.
+    // The Han appender checks for delimiters as it validates the triples.
+    #[inline]
+    fn printable_prefix(
+        state: &mut super::State,
+        bytes: &[u8],
+        prefix: usize,
+    ) -> Option<(usize, usize)> {
+        if matches!(bytes.get(prefix), Some(0xe4..=0xe9))
+            && let Some(consumed) = state.append_han(&bytes[..prefix], &bytes[prefix..])
+        {
+            return Some((
+                consumed,
+                if bytes.get(consumed).is_some_and(Self::short_delimiter) {
+                    consumed
+                } else {
+                    bytes.len()
+                },
+            ));
         }
+        let end = bytes[prefix..]
+            .iter()
+            .position(Self::short_delimiter)
+            .map_or(bytes.len(), |i| prefix + i);
+        let buffer = &bytes[..end];
         // A truncated scalar is common on tiny reads. Utf8Chunks returns
         // the validated prefix without a second UTF-8 pass.
         let chunk = buffer.utf8_chunks().next()?;
@@ -328,9 +353,13 @@ impl BoundedParser {
             return None;
         }
         if !text.is_empty() {
-            state.print_unicode(text);
+            if text.len() == prefix {
+                state.print_ascii(text.as_bytes());
+            } else {
+                state.print_unicode(text);
+            }
         }
-        Some(text.len())
+        Some((text.len(), end))
     }
 
     // Consume a short read containing text and SGR. Leave any other
@@ -348,17 +377,13 @@ impl BoundedParser {
             }
             self.stash.extend_from_slice(bytes);
             if self.stash[0] > 0xc2 {
-                let end = bytes
-                    .iter()
-                    .position(Self::short_delimiter)
-                    .unwrap_or(bytes.len());
-                let Some(n) = Self::printable_prefix(state, &self.stash[..old + end]) else {
+                let Some((n, end)) = Self::printable_prefix(state, &self.stash, 0) else {
                     self.stash.truncate(old);
                     return bytes;
                 };
-                if end == bytes.len() {
+                if end == self.stash.len() {
                     self.stash.copy_within(n.., 0);
-                    self.stash.truncate(old + end - n);
+                    self.stash.truncate(end - n);
                     return &[];
                 }
                 // A control broke the scalar. Let the decoder recover it.
@@ -397,6 +422,11 @@ impl BoundedParser {
                 if bytes[1] != b'[' {
                     break;
                 }
+                if bytes.get(2) == Some(&b'm') {
+                    state.apply_sgr(&[]);
+                    bytes = &bytes[3..];
+                    continue;
+                }
                 let end = params_end(bytes, 2);
                 if end == bytes.len() && end <= STASH {
                     self.stash.extend_from_slice(bytes);
@@ -414,11 +444,7 @@ impl BoundedParser {
             } else {
                 let n = ascii_prefix(bytes);
                 if bytes.get(n).is_some_and(|b| !b.is_ascii()) {
-                    let end = bytes[n..]
-                        .iter()
-                        .position(Self::short_delimiter)
-                        .map_or(bytes.len(), |i| n + i);
-                    if let Some(valid) = Self::printable_prefix(state, &bytes[..end]) {
+                    if let Some((valid, end)) = Self::printable_prefix(state, bytes, n) {
                         if end == bytes.len() {
                             self.stash.extend_from_slice(&bytes[valid..]);
                             return &[];

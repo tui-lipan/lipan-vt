@@ -122,16 +122,29 @@ fn encode(line: &str, cols: usize, out: &mut String, clustered: bool) -> Option<
         out.push_str(trimmed);
         return Some(Row::Encoded(start..out.len(), used as u16));
     }
+    let available = cols.checked_sub(line.len() - trimmed.len())?;
+    let used = encode_mixed(trimmed, available, out, clustered)?;
+    Some(Row::Encoded(start..out.len(), used as u16))
+}
+
+// Copy contiguous UTF-8 between wide spacers. Mixed prose often has only
+// one or two non-ASCII scalars. Leave the existing prefix intact if the
+// run needs editing, wraps or contains a control.
+fn encode_mixed(text: &str, cols: usize, out: &mut String, clustered: bool) -> Option<usize> {
+    let start = out.len();
     let mut used = 0;
-    for c in trimmed.chars() {
-        // Unified Han ideographs are independent double-width scalars.
+    let mut tail = text;
+    let mut copied = 0;
+    while !tail.is_empty() {
+        let n = super::super::parser::ascii_prefix(tail.as_bytes());
+        used += n;
+        tail = &tail[n..];
+        let Some(c) = tail.chars().next() else { break };
         let width = if matches!(c, '\u{4e00}'..='\u{9fff}') {
             2
+        } else if clustered && !independent(c) {
+            0
         } else {
-            if clustered && !independent(c) {
-                out.truncate(start);
-                return None;
-            }
             c.width().unwrap_or(0).min(2)
         };
         if width == 0 {
@@ -139,17 +152,20 @@ fn encode(line: &str, cols: usize, out: &mut String, clustered: bool) -> Option<
             return None;
         }
         used += width;
-        out.push(c);
+        tail = &tail[c.len_utf8()..];
         if width == 2 {
+            let end = text.len() - tail.len();
+            out.push_str(&text[copied..end]);
             out.push(CONTINUATION);
+            copied = end;
         }
     }
-    // Trimmed blanks still count towards soft wrap.
-    if used + (line.len() - trimmed.len()) > cols {
+    if used > cols {
         out.truncate(start);
         return None;
     }
-    Some(Row::Encoded(start..out.len(), used as u16))
+    out.push_str(&text[copied..]);
+    Some(used)
 }
 
 fn reuse_encoded(
@@ -205,6 +221,19 @@ fn copies(record: &[u8], rest: &[u8]) -> usize {
         * BLOCK;
     let bytes = matched + reflow::common_prefix(&rest[matched..], &tail[matched..]);
     1 + bytes / n
+}
+
+// On short ASCII reads, find the CRLF and check printability in the
+// same pass. Other reads still need per-record UTF-8 validation.
+fn crlf_line(bytes: &[u8], ascii: bool) -> Option<&[u8]> {
+    if ascii {
+        let cr = super::super::parser::ascii_prefix(bytes);
+        bytes[cr..].strip_prefix(b"\r\n")?;
+        Some(&bytes[..cr])
+    } else {
+        let lf = memchr::memchr(b'\n', bytes)?;
+        bytes[..lf].strip_suffix(b"\r")
+    }
 }
 
 impl State {
@@ -305,7 +334,6 @@ impl State {
 
         let mut consumed = 0;
         let mut blank_bottom = false;
-        let mut batch = Vec::new();
         let mut scratch = String::new();
         let cols = self.screen.grid.cols;
         // Bound temporary storage even for very wide windows. Each
@@ -320,10 +348,9 @@ impl State {
             None
         };
         let mut previous: Option<(&str, usize)> = None;
-        for end in memchr::memchr_iter(b'\n', bytes) {
-            let Some(record) = bytes[consumed..end].strip_suffix(b"\r") else {
-                break;
-            };
+        let mut batch = Vec::new();
+        while let Some(record) = crlf_line(&bytes[consumed..], plain.is_some()) {
+            let end = consumed + record.len() + 1;
             // A changing ASCII timestamp or counter before the same Unicode
             // message does not change any column widths. The preceding row
             // already validated the suffix, including any trimmed blanks.
@@ -350,7 +377,8 @@ impl State {
             } else {
                 break;
             };
-            if ascii
+            if plain.is_none()
+                && ascii
                 && !line
                     .bytes()
                     .fold(true, |valid, b| valid & (32..127).contains(&b))
@@ -369,6 +397,11 @@ impl State {
                 }
                 self.carriage_return();
                 blank_bottom = self.screen.grid.y + 1 == self.bottom;
+                if blank_bottom {
+                    // Reserve once for typical log records, only after the
+                    // first scroll enables batching.
+                    batch.reserve(((bytes.len() - end) / 64).min(batch_size));
+                }
                 self.index(true);
                 consumed = end + 1;
                 continue;
@@ -614,12 +647,7 @@ impl State {
         let first = runs.len();
         let mut last = None;
         loop {
-            // Validate and find the next escape in one pass. Segments
-            // between SGRs are short, so a scalar loop beats a SIMD call.
-            let n = line
-                .iter()
-                .position(|b| !(32..127).contains(b))
-                .unwrap_or(line.len());
+            let n = super::super::parser::ascii_prefix(line);
             if n > 0 {
                 let x = scratch.len() - base;
                 let end = x + n;
@@ -652,6 +680,18 @@ impl State {
             }
             if n == line.len() {
                 break;
+            }
+            // Parse truecolor changes once, as on the editing path.
+            if matches!(
+                line[n..],
+                [0x1b, b'[', b'3'..=b'5', b'8', b';', b'2', b';', ..]
+            ) {
+                self.screen.pen.clone_from(self.pens.pen(*pen));
+                if let Some(tail) = self.rgb_run(&line[n..]) {
+                    *pen = self.pens.id(&self.screen.pen)?;
+                    line = tail;
+                    continue;
+                }
             }
             // Measure the SGR and pack its short key in one pass.
             let rest = line[n..].strip_prefix(b"\x1b[")?;
@@ -740,43 +780,84 @@ impl State {
     }
 }
 
-impl Grid {
-    // Continue an unread compact row ending in a Han ideograph and its
-    // spacer. Check UTF-8 while appending. A non-Han or malformed triple
-    // leaves the whole fragment to the normal decoder, including any
-    // combining marks that need the full prefix as context.
+impl super::Cached {
+    // A very short ASCII prefix might already be in the backing cells.
+    // These are cheap to clear before switching to a deferred Unicode row.
+    // Keep an expanded Unicode row or an observed prefix in use instead.
+    fn can_defer(&self) -> bool {
+        match &self.deferred {
+            Some(view) => view.get().is_none(),
+            None => self.used == 0 || matches!(self.text, super::LiveText::Ascii(_)),
+        }
+    }
+
     #[inline]
-    pub(in super::super) fn append_han(&mut self, triples: &[[u8; 3]]) -> Option<(usize, char)> {
-        let end = self.x + triples.len() * 2;
-        if self.pending_wrap || end > self.cols {
+    fn defer(&mut self, cells: &mut [super::Cell], end: usize) {
+        if self.deferred.is_none() {
+            for cell in &mut cells[..self.used] {
+                cell.c = ' ';
+            }
+            self.deferred = Some(Default::default());
+        }
+        self.used = end;
+    }
+
+    fn rollback_encoded(&mut self, start: usize, ascii: bool) {
+        if let super::LiveText::Encoded(out) = &mut self.text {
+            out.truncate(start);
+            if ascii {
+                self.text = super::LiveText::Ascii(std::mem::take(out).into_bytes());
+            }
+        }
+    }
+}
+
+impl Grid {
+    // Validate UTF-8 while encoding complete Han triples, stopping at
+    // controls or a partial final scalar. Give the *whole* run back to
+    // the decoder for malformed input and uncertain cluster boundaries.
+    #[inline]
+    pub(in super::super) fn append_han(
+        &mut self,
+        prefix: &[u8],
+        bytes: &[u8],
+    ) -> Option<(usize, char, usize)> {
+        if self.pending_wrap || bytes.len() < 3 {
             return None;
         }
-        let cached = self.live[self.y].cached.as_mut()?;
-        let super::LiveText::Encoded(out) = &mut cached.text else {
+        let line = &mut self.live[self.y];
+        let cached = line.cached.as_mut()?;
+        if self.x != cached.used || !cached.runs.is_empty() || !cached.can_defer() {
             return None;
+        }
+        let ascii = matches!(cached.text, super::LiveText::Ascii(_));
+        let out = match &mut cached.text {
+            super::LiveText::Encoded(out) => {
+                if !matches!(
+                    out.as_bytes().last_chunk::<4>(),
+                    Some([0xe5..=0xe9, _, _, 0] | [0xe4, 0xb8..=0xbf, _, 0])
+                ) {
+                    return None;
+                }
+                if !prefix.is_empty() {
+                    out.push_str(str::from_utf8(prefix).ok()?);
+                }
+                out
+            }
+            text => text.append_encoded(str::from_utf8(prefix).ok()?),
         };
-        if self.x != cached.used
-            || !cached.runs.is_empty()
-            || cached.deferred.as_ref()?.get().is_some()
-            || !matches!(
-                out.as_bytes().last_chunk::<4>(),
-                Some([0xe5..=0xe9, _, _, 0] | [0xe4, 0xb8..=0xbf, _, 0])
-            )
-        {
-            return None;
-        }
-        let start = out.len();
-        out.reserve(triples.len() * 4);
+        let start = out.len() - prefix.len();
+        let mut tail = bytes;
+        out.reserve(bytes.len() / 3 * 4);
         let mut last = None;
-        for &[a, b, c] in triples {
+        while let &[a, b, c, ref rest @ ..] = tail {
+            // U+4E00..=U+9FFF with two valid continuation bytes.
             if !(matches!(a, 0xe5..=0xe9) || a == 0xe4 && b >= 0xb8)
                 || (b & 0xc0) != 0x80
                 || (c & 0xc0) != 0x80
             {
-                out.truncate(start);
-                return None;
+                break;
             }
-            // These lead bytes and continuations give U+4E00..=U+9FFF.
             let scalar = char::from_u32(
                 (u32::from(a & 15) << 12) | (u32::from(b & 63) << 6) | u32::from(c & 63),
             )
@@ -784,13 +865,30 @@ impl Grid {
             last = Some(scalar);
             out.push(scalar);
             out.push(CONTINUATION);
+            tail = rest;
         }
-        cached.used = end;
-        Some((end, last?))
+        let appended = bytes.len() - tail.len();
+        let end = self.x + prefix.len() + appended / 3 * 2;
+        if last.is_none()
+            || end > self.cols
+            || !matches!(
+                tail,
+                [] | [0..=31 | 127 | 0xc2, ..] | [0xe4..=0xe9] | [0xe4..=0xe9, 0x80..=0xbf]
+            )
+        {
+            cached.rollback_encoded(start, ascii);
+            return None;
+        }
+        cached.defer(&mut line.cells, end);
+        Some((end, last?, prefix.len() + appended))
     }
 
     // Leave overstrikes, wraps and uncertain cluster boundaries to editing.
-    pub(in super::super) fn append_letters(&mut self, text: &str) -> Option<usize> {
+    pub(in super::super) fn append_letters(
+        &mut self,
+        text: &str,
+        clustered: bool,
+    ) -> Option<usize> {
         let line = &mut self.live[self.y];
         let cached = line.cached.as_mut()?;
         if self.pending_wrap
@@ -803,43 +901,22 @@ impl Grid {
         {
             return None;
         }
-        if !narrow_letters(text) {
-            // Fragmented CJK often arrives as an ASCII prefix followed by
-            // multiple short runs of ideographs. Keep an unread row in the
-            // history format. A viewport reader already paid to expand the
-            // cells, so let editing append in place in that case.
-            if cached.used != 0
-                && cached
-                    .deferred
-                    .as_ref()
-                    .is_none_or(|view| view.get().is_some())
-            {
+        if cached.can_defer() {
+            let ascii = matches!(cached.text, super::LiveText::Ascii(_));
+            let out = cached.text.append_encoded("");
+            let start = out.len();
+            let Some(width) = encode_mixed(text, self.cols - self.x, out, clustered) else {
+                cached.rollback_encoded(start, ascii);
                 return None;
-            }
-            let prefix = text.bytes().take_while(|b| (32..=126).contains(b)).count();
-            let han = &text[prefix..];
-            let end = self.x + prefix + 2 * (han.len() / 3);
-            // UTF-8 is already validated. U+4E00..=U+9FFF has
-            // three-byte encodings E4 B8 80 through E9 BF BF.
-            let (triples, tail) = han.as_bytes().as_chunks::<3>();
-            if triples.is_empty()
-                || !tail.is_empty()
-                || end > self.cols
-                || !triples
-                    .iter()
-                    .all(|&[a, b, _]| matches!(a, 0xe5..=0xe9) || a == 0xe4 && b >= 0xb8)
-            {
-                return None;
-            }
-            let out = cached.text.append_encoded(&text[..prefix]);
-            out.reserve(han.len() / 3 * 4);
-            for c in han.chars() {
-                out.push(c);
-                out.push(CONTINUATION);
-            }
-            cached.deferred = Some(Default::default());
-            cached.used = end;
+            };
+            let end = self.x + width;
+            cached.defer(&mut line.cells, end);
             return Some(end);
+        }
+        // A viewport reader already expanded the prefix. Keep appending
+        // narrow runs directly to those cells.
+        if !narrow_letters(text) {
+            return None;
         }
         let end = self.x + text.chars().count();
         // A narrow non-ASCII suffix makes the ASCII-only view invalid.
@@ -937,13 +1014,10 @@ impl Grid {
 
     pub(super) fn save_encoded(&mut self, text: &str, used: u16, wrapped: bool) {
         self.predictor = None;
-        let patch = self.history.back_mut().and_then(|prev| {
-            if prev.used != used {
-                return None;
-            }
-            let edits = reflow::diff(prev.base()?, text, &[])?;
-            Some(prev.patched(edits, wrapped))
-        });
+        let patch = self
+            .history
+            .back_mut()
+            .and_then(|prev| prev.patch_encoded(text, used, wrapped));
         let mut slot = self.history_slot();
         if let Some(patch) = patch {
             self.push_history(patch);
@@ -968,7 +1042,7 @@ impl Grid {
         let patch = self
             .history
             .back_mut()
-            .and_then(|prev| prev.patch_ascii(text, runs, wrapped));
+            .and_then(|prev| prev.patch_ascii(text.as_bytes(), runs, wrapped));
         // A full ring already owns the storage for this row. Rotate
         // the oldest slot into place and overwrite its buffers directly.
         if patch.is_none() && self.history.len() == self.limit {
@@ -1016,11 +1090,19 @@ impl Saved {
         }
     }
 
-    pub(super) fn differences(a: &[u8; 32], b: &[u8; 32]) -> usize {
+    pub(super) fn patch_encoded(&mut self, text: &str, used: u16, wrapped: bool) -> Option<Self> {
+        if self.used != used {
+            return None;
+        }
+        let edits = reflow::diff(self.base()?, text, &[])?;
+        Some(self.patched(edits, wrapped))
+    }
+
+    fn differences(a: &[u8; 32], b: &[u8; 32]) -> usize {
         usize::from(a.iter().zip(b).fold(0u8, |n, (a, b)| n + u8::from(a != b)))
     }
 
-    fn patch_ascii(&mut self, text: &str, runs: &[Run], wrapped: bool) -> Option<Self> {
+    pub(super) fn patch_ascii(&mut self, text: &[u8], runs: &[Run], wrapped: bool) -> Option<Self> {
         let base = self.base()?;
         // One scalar per used column, so equal byte and column counts
         // also establish that the previous base is ASCII.
@@ -1032,11 +1114,11 @@ impl Saved {
             return None;
         }
         // An identical row can skip the search for individual edits.
-        if base.text == text {
+        if base.text.as_bytes() == text {
             return Some(self.patched(NO_EDITS, wrapped));
         }
         let mut edits = NO_EDITS;
-        let (old, new) = (base.text.as_bytes(), text.as_bytes());
+        let (old, new) = (base.text.as_bytes(), text);
         // A fixed-size reduction lets LLVM count differences in parallel.
         // Reject unrelated rows before searching for individual edits.
         let mut i = 0;

@@ -230,18 +230,26 @@ impl State {
             self.screen.pen.flags &= !(CellAttrs::BOLD | CellAttrs::DIM).bits();
             return;
         }
-        // A named foreground on the default style can reuse the
-        // small palette directly, including after a bold prefix.
+        // Reuse palette entries directly for named foregrounds, including
+        // after a bold prefix. Keep the existing background and underline.
         let color = params.strip_prefix(b"1;").unwrap_or(params);
         if let [kind @ (b'3' | b'9'), digit @ b'0'..=b'7'] = color
-            && self.screen.pen.style.is_none()
+            && self
+                .screen
+                .pen
+                .style
+                .as_ref()
+                .is_none_or(|s| s.link.is_none() && s.combining.is_empty())
         {
             if color.len() < params.len() {
                 self.screen.pen.flags |= CellAttrs::BOLD.bits();
             }
             let idx = usize::from(digit - b'0') + if *kind == b'9' { 8 } else { 0 };
-            self.screen.pen.style =
-                Some(self.intern_colors(CellColor::Named(ANSI[idx]), CellColor::BACKGROUND, None));
+            self.screen.pen.style = Some(self.intern_colors(
+                CellColor::Named(ANSI[idx]),
+                self.screen.pen.bg(),
+                self.screen.pen.underline_color(),
+            ));
             return;
         }
         if let Some(tail) = params.strip_prefix(b"38;5;")

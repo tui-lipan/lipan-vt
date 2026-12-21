@@ -1258,7 +1258,25 @@ impl Grid {
 
     #[inline]
     pub(super) fn cursor_on_spacer(&self) -> bool {
-        self.live[self.y].width_cells()[self.x].flags & CellAttrs::WIDE_CHAR_SPACER.bits() != 0
+        let row = &self.live[self.y];
+        // Polling the cursor between writes should not expand an unread
+        // Unicode row. The cursor normally follows the last append, or
+        // remains on the final column with a wrap pending.
+        if let Some(Cached {
+            text: LiveText::Encoded(text),
+            used,
+            deferred: Some(_),
+            ..
+        }) = &row.cached
+        {
+            if self.x >= *used {
+                return false;
+            }
+            if self.x + 1 == *used {
+                return text.ends_with(CONTINUATION);
+            }
+        }
+        row.width_cells()[self.x].flags & CellAttrs::WIDE_CHAR_SPACER.bits() != 0
     }
 
     pub(super) fn line_has_content(&self, y: usize) -> bool {
@@ -1384,10 +1402,52 @@ impl Grid {
         self.live[y].erase(blank);
     }
 
+    // A single keystroke at the end of plain text needs neither a
+    // slice copy nor a search for style runs.
+    #[inline]
+    pub(super) fn append_byte(&mut self, byte: u8) -> Option<(usize, char, ())> {
+        if self.pending_wrap {
+            return None;
+        }
+        let line = &mut self.live[self.y];
+        let cached = line.cached.as_mut()?;
+        let LiveText::Ascii(bytes) = &mut cached.text else {
+            return None;
+        };
+        if self.x != cached.used {
+            return None;
+        }
+        let c = char::from(byte);
+        match &cached.deferred {
+            Some(view) if view.get().is_some() => return None,
+            Some(_) => {}
+            None => line.cells[self.x].c = c,
+        }
+        bytes.push(byte);
+        cached.used += 1;
+        Some((cached.used, c, ()))
+    }
+
     #[inline]
     pub(super) fn print_cached(&mut self, y: usize, x: usize, bytes: &[u8], pen: &Cell) -> bool {
         debug_assert!(bytes.is_ascii());
-        self.live[y].print_cached(x, bytes, pen)
+        let row = &mut self.live[y];
+        if pen.flags == 0
+            && pen.style.is_none()
+            && let Some(Cached {
+                text: LiveText::Ascii(text),
+                used,
+                deferred: Some(view),
+                ..
+            }) = &mut row.cached
+            && x == *used
+            && view.get().is_none()
+        {
+            text.extend_from_slice(bytes);
+            *used += bytes.len();
+            return true;
+        }
+        row.print_cached(x, bytes, pen)
     }
 
     /// Replacing the leading wide glyph turns its previous row's wrap
@@ -1501,74 +1561,59 @@ impl Grid {
         saved
     }
 
-    // On a full-screen scroll, rotate the live ring without moving the
-    // outgoing line through a temporary. Keep an identical unedited
-    // patch or refill the oldest record in place for changing logs.
-    #[inline]
-    fn recycle_plain(&mut self, blank: &Cell) -> bool {
-        let Some(oldest) = self.history.front() else {
-            return false;
-        };
-        let Some(row) = self.live.front_mut() else {
-            return false;
-        };
-        let Some(cached) = &row.cached else {
-            return false;
-        };
-        if row.wrapped || !cached.runs.is_empty() {
-            return false;
-        }
-        match &oldest.data {
-            Content::Patch { base, edits }
+    // A compact row whose cells are still blank can replace an evicted
+    // slot directly. The preceding slot already holds its new value, so
+    // patches keep referring to the correct base before we rotate both
+    // rings. Retire at most one history window per rotation.
+    fn recycle_cached(&mut self, count: usize) -> usize {
+        let n = self.history.len();
+        let mut moved = 0;
+        let mut previous = n - 1;
+        while moved < count.min(n) {
+            let row = &mut self.live[moved];
+            let Some(cached) = &mut row.cached else { break };
+            let bytes = cached.text.bytes();
+            if row.wrapped || cached.deferred.is_none() || bytes.last() == Some(&b' ') {
+                break;
+            }
+            let used = cached.used as u16;
+            let oldest = &self.history[moved];
+            // Repeated rows need no changes to the archive at all.
+            let identical = matches!(&oldest.data, Content::Patch { base, edits }
                 if !oldest.wrapped
-                    && edits.columns[0] == u16::MAX
-                    && base.runs.is_empty()
-                    && usize::from(oldest.used) == cached.used
-                    && base.text.as_bytes() == cached.text.bytes() => {}
-            Content::Full(_) => {
-                if !Self::overwrite_unrelated(&mut self.history, cached) {
-                    return false;
+                && edits.columns[0] == u16::MAX
+                && oldest.used == used
+                && cached.runs.is_empty()
+                && base.runs.is_empty()
+                && base.text.as_bytes() == bytes);
+            if !identical {
+                let prev = &mut self.history[previous];
+                let patch = if bytes.len() == cached.used {
+                    prev.patch_ascii(bytes, &cached.runs, false)
+                } else {
+                    prev.patch_encoded(cached.text.text(), used, false)
+                };
+                if let Some(patch) = patch {
+                    self.history[moved] = patch;
+                } else {
+                    self.history[moved].fill(cached.text.text(), &cached.runs, used, false);
                 }
             }
-            _ => return false,
+            cached.deferred = None;
+            cached.used = 0;
+            cached.runs.clear();
+            cached.text.clear();
+            self.prefix.len = self.prefix.len.saturating_sub(1);
+            self.extend_prefix(n - 1, used, false);
+            previous = moved;
+            moved += 1;
         }
-        let width = cached.used as u16;
-        row.erase(blank);
-        self.live.rotate_left(1);
-        self.predictor = None;
-        self.history.rotate_left(1);
-        self.prefix.len = self.prefix.len.saturating_sub(1);
-        self.extend_prefix(self.history.len() - 1, width, false);
-        true
-    }
-
-    // Only skip patch construction if a different width or a changing
-    // prefix rules out a patch. Trailing spaces need normal trimming.
-    #[inline(never)]
-    fn overwrite_unrelated(history: &mut VecDeque<Saved>, cached: &Cached) -> bool {
-        let bytes = cached.text.bytes();
-        if bytes.len() != cached.used || bytes.last() == Some(&b' ') {
-            return false;
+        if moved > 0 {
+            self.predictor = None;
+            self.history.rotate_left(moved);
+            self.live.rotate_left(moved);
         }
-        let Some(previous) = history.back() else {
-            return false;
-        };
-        if usize::from(previous.used) == cached.used {
-            let Some(base) = previous.base() else {
-                return false;
-            };
-            let (Some(a), Some(b)) = (
-                base.text.as_bytes().first_chunk::<32>(),
-                bytes.first_chunk::<32>(),
-            ) else {
-                return false;
-            };
-            if Saved::differences(a, b) <= NO_EDITS.columns.len() {
-                return false;
-            }
-        }
-        history[0].fill(cached.text.text(), &[], cached.used as u16, false);
-        true
+        moved
     }
 
     pub(super) fn scroll_up(
@@ -1591,11 +1636,16 @@ impl Grid {
             return 0;
         }
         let evicted = (self.history.len() + count).saturating_sub(self.limit);
-        for _ in 0..count {
-            if bottom == self.rows && self.history.len() == self.limit && self.recycle_plain(blank)
-            {
-                continue;
-            }
+        let moved = if bottom == self.rows
+            && self.limit != 0
+            && self.history.len() == self.limit
+            && *blank == Cell::default()
+        {
+            self.recycle_cached(count)
+        } else {
+            0
+        };
+        for _ in moved..count {
             let Some(mut row) = self.live.pop_front() else {
                 break;
             };

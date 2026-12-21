@@ -447,19 +447,7 @@ impl NativeEngine {
         // Keep a partial synchronized frame out of snapshots. Bound the
         // buffer even for a child that never closes the update.
         const START: &[u8] = b"\x1b[?2026h";
-        const LIMIT: usize = 2 * 1024 * 1024;
-        // A synchronized update can span many short reads. Even a
-        // split terminator must end in 'l' (DECRST) or 'c' (RIS).
-        if self.state.sync
-            && bytes.len() <= 256
-            && self.held.len() + bytes.len() < LIMIT
-            && memchr::memchr2(b'l', b'c', bytes).is_none()
-        {
-            self.held.extend_from_slice(bytes);
-            let step = self.state.take_step();
-            observer.grid_step(step);
-            return step;
-        }
+
         let mut d = Dispatch {
             state: &mut self.state,
             observer,
@@ -495,10 +483,10 @@ impl NativeEngine {
             // Search before copying. A replay can contain hundreds of
             // short frames in one read. Copying the whole unread suffix
             // on each iteration used to make these reads quadratic.
-            let input = &bytes[..bytes.len().min(LIMIT - self.held.len())];
+            let input = &bytes[..bytes.len().min(parser::SYNC_LIMIT - self.held.len())];
             let end = parser::sync_end(&self.held, input);
             let take = end.unwrap_or(input.len());
-            if end.is_none() && self.held.len() + take < LIMIT {
+            if end.is_none() && self.held.len() + take < parser::SYNC_LIMIT {
                 self.held.extend_from_slice(input);
                 break;
             }
@@ -520,7 +508,7 @@ impl NativeEngine {
                 self.parser.advance(&mut d, rest);
             }
             self.held.clear();
-            // A forced commit at LIMIT also ends the mode, after any
+            // A forced commit at the limit also ends the mode, after any
             // queries in the buffered bytes have observed it set.
             d.state.sync = false;
             if self.parser.in_ground()
@@ -701,8 +689,29 @@ impl TerminalEngine for NativeEngine {
         // A short text read needs no escape dispatcher or ASCII staging
         // buffer. Report its grid step exactly as Dispatch::flush would.
         let ground = self.in_ground();
-        if ground && matches!(bytes, [32..=126]) {
-            self.state.print_ascii(bytes);
+        // A synchronized update can span many short reads. Even a
+        // split terminator must end in 'l' (DECRST) or 'c' (RIS).
+        if self.state.sync
+            && bytes.len() <= 256
+            && self.held.len() + bytes.len() < parser::SYNC_LIMIT
+            && !parser::may_end_sync(bytes)
+        {
+            self.held.extend_from_slice(bytes);
+        } else if ground && matches!(bytes, [32..=126]) {
+            self.state.print_byte(bytes[0]);
+        } else if ground
+            && matches!(bytes, [0xe4..=0xe9, _, _])
+            && let Some(n) = self.state.append_han(&[], bytes)
+        {
+            // A complete single ideograph has no trailing bytes to stash.
+            debug_assert_eq!(n, bytes.len());
+        } else if ground && bytes == b"\r" {
+            self.state.carriage_return();
+        } else if ground && bytes == b"\n" {
+            self.state.line_feed();
+        } else if ground && bytes == b"\r\n" {
+            self.state.carriage_return();
+            self.state.index(true);
         } else if ground
             && bytes.len() >= 16
             && let Some(runs) = parser::short_ascii(bytes, &mut [0; 16])

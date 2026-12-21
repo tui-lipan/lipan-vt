@@ -55,6 +55,7 @@ impl State {
         self.damage.add_row(y + grid.offset, left, right, grid.rows);
     }
 
+    #[inline]
     fn repair_padding(&mut self, y: usize, left: usize) {
         let grid = &mut self.screen.grid;
         if left == 0
@@ -274,31 +275,53 @@ impl State {
         }
     }
 
-    pub(super) fn append_han(&mut self, triples: &[[u8; 3]]) -> bool {
-        self.append_unstyled(|grid| grid.append_han(triples))
-    }
-
-    pub(super) fn append_letters(&mut self, text: &str) -> bool {
-        self.append_unstyled(|grid| Some((grid.append_letters(text)?, text.chars().next_back()?)))
+    #[inline]
+    pub(super) fn print_byte(&mut self, byte: u8) {
+        if self
+            .append_unstyled(|grid| grid.append_byte(byte))
+            .is_none()
+        {
+            self.print_ascii(&[byte]);
+        }
     }
 
     #[inline]
-    fn append_unstyled(&mut self, append: impl FnOnce(&mut Grid) -> Option<(usize, char)>) -> bool {
+    pub(super) fn append_han(&mut self, prefix: &[u8], bytes: &[u8]) -> Option<usize> {
+        self.append_unstyled(|grid| grid.append_han(prefix, bytes))
+    }
+
+    pub(super) fn append_letters(&mut self, text: &str) -> bool {
+        let clustered = self.grapheme_clustering;
+        self.append_unstyled(|grid| {
+            Some((
+                grid.append_letters(text, clustered)?,
+                text.chars().next_back()?,
+                (),
+            ))
+        })
+        .is_some()
+    }
+
+    #[inline]
+    fn append_unstyled<T>(
+        &mut self,
+        append: impl FnOnce(&mut Grid) -> Option<(usize, char, T)>,
+    ) -> Option<T> {
         let grid = &mut self.screen.grid;
         if !self.insert
             && !self.screen.charsets[self.screen.charset]
             && self.screen.pen.flags == 0
             && self.screen.pen.style.is_none()
-            && let Some((end, last)) = append(grid)
+            && let Some((end, last, result)) = append(grid)
         {
             self.width_recovery = None;
             self.last = Some(last);
             let (x, y) = (grid.x, grid.y);
             self.end_run(end);
             self.damage(y, x, end - 1);
-            return true;
+            return Some(result);
         }
-        false
+        None
     }
 
     // Write a mixed run with one row lookup and damage span. A wrap,

@@ -447,14 +447,19 @@ impl<O: EngineObserver> Dispatch<'_, O> {
         let [0x1b, b'[', params @ .., action] = sequence else {
             return false;
         };
-        if params == b"?25" && matches!(action, b'h' | b'l') {
+        if matches!(action, b'h' | b'l') {
+            let code = match params {
+                b"?25" => 25,
+                b"?2004" => 2004,
+                _ => return false,
+            };
             self.print_pending();
             self.state.dcs.cancel_pending();
-            // Cursor visibility alone has no program-mode or pointer
+            // Cursor visibility and bracketed paste have no program-mode or pointer
             // side effects. Preserve private CSI anchor ordering.
             self.anchor();
             self.state.width_recovery = None;
-            self.state.private(25, *action == b'h');
+            self.state.private(code, *action == b'h');
             return true;
         }
         if !matches!(

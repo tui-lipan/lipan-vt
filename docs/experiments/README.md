@@ -1,5 +1,8 @@
 # Engine qualification
 
+The [fragmented input follow-up](fragmented-streams/) covers the five remaining
+ingestion gaps, changing history and paired comparisons against 0.2.0.
+
 The [0.2.0 qualification](development-workloads/) adds five development
 streams with changing content, active memory, rollover and fresh comparisons.
 

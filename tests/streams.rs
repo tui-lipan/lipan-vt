@@ -627,10 +627,28 @@ fn vertical_cursor_damage_stays_ordered_and_preserves_pending_edits() {
 }
 
 #[test]
+fn bracketed_paste_and_cursor_mode_queries_follow_fragmented_toggles() {
+    let input =
+        b"\x1b[?2004h\x1b[?25l\x1b[?2004$p\x1b[?25$p\x1b[?2004l\x1b[?25h\x1b[?2004$p\x1b[?25$p";
+    for size in [1, 7, 16, input.len()] {
+        let mut term = Terminal::new(1, 8, 0);
+        let mut replies = Vec::new();
+        for part in input.chunks(size) {
+            term.feed_with(part, |reply| replies.extend_from_slice(reply));
+        }
+        assert_eq!(
+            replies,
+            b"\x1b[?2004;1$y\x1b[?25;2$y\x1b[?2004;2$y\x1b[?25;1$y"
+        );
+    }
+}
+
+#[test]
 fn short_named_colors_preserve_other_attributes_and_links() {
     use lipan_vt::NamedColor;
     let input =
-        b"\x1b[2m\x1b[1;31mA\x1b[22mB\x1b[44m\x1b]8;;https://example.org\x07\x1b[1;92mC\x1b[22mD";
+        b"\x1b[2m\x1b[1;31mA\x1b[22mB\x1b[44m\x1b]8;;https://example.org\x07\x1b[1;92mC\x1b[22mD\
+          \x1b]8;;\x07\x1b[58;5;123m\x1b[1;93mE";
     for size in [1, 5, 16, 32, input.len()] {
         let mut term = Terminal::new(1, 8, 0);
         for bytes in input.chunks(size) {
@@ -648,6 +666,14 @@ fn short_named_colors_preserve_other_attributes_and_links() {
             assert_eq!(cell.background(), CellColor::Named(NamedColor::Blue));
             assert_eq!(cell.link(), Some("https://example.org"));
         }
+        assert_eq!(cells[4].attributes(), CellAttrs::BOLD);
+        assert_eq!(
+            cells[4].foreground(),
+            CellColor::Named(NamedColor::BrightYellow)
+        );
+        assert_eq!(cells[4].background(), CellColor::Named(NamedColor::Blue));
+        assert_eq!(cells[4].underline(), Some(CellColor::Indexed(123)));
+        assert_eq!(cells[4].link(), None);
     }
 }
 
@@ -689,4 +715,36 @@ fn same_row_moves_merge_both_cursor_positions_with_cell_edits() {
         }])
     );
     assert_eq!(term.take_damage(), TerminalDamage::None);
+}
+
+#[test]
+fn mixed_prose_keeps_cursor_and_spacers_across_edits_and_rollover() {
+    let line = "A東京 — café";
+    for clustered in [false, true] {
+        for chunk in 1..=line.len() {
+            let mut term = Terminal::new(1, 14, 2);
+            term.set_grapheme_clustering(clustered);
+            for part in line.as_bytes().chunks(chunk) {
+                term.feed(part);
+                let _ = term.cursor();
+            }
+            assert_eq!(term.cursor().column, 12);
+            term.feed("界".as_bytes());
+            assert_eq!(term.cursor().column, 12); // pending wrap on a spacer
+            term.feed(b"\x1b[3G");
+            assert_eq!(term.cursor().column, 1);
+            term.feed(b"X\r\n");
+            assert_eq!(term.text(), "A X京 — café界\n");
+            term.feed("B東京a\u{301}!".as_bytes());
+            term.feed(b"\r\nC\r\nD");
+            assert_eq!(term.text(), "B東京a\u{301}!\nC\nD");
+            let row = term.row(0).unwrap();
+            assert!(
+                row.cells()[4]
+                    .attributes()
+                    .contains(CellAttrs::WIDE_CHAR_SPACER)
+            );
+            assert_eq!(row.cells()[5].combining(), &['\u{301}']);
+        }
+    }
 }

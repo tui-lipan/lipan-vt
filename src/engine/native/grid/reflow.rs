@@ -9,6 +9,7 @@
 //! only move their edits, so wide glyphs and style runs are not walked again.
 use std::rc::Rc;
 
+use super::glyphs::Packed;
 use super::{
     CONTINUATION, Cell, CellAttrs, Content, Edits, Grid, Line, NO_EDITS, PromptAnchor, Record,
     ResizeOutcome, ResizeRequest, Run, Saved, Style, VecDeque,
@@ -238,6 +239,7 @@ struct Trace {
 
 struct Reflow<'a> {
     dictionary: &'a super::glyphs::Dictionary,
+    widths: [u8; 256],
     cols: usize,
     capacity: usize,
     output: VecDeque<Saved>,
@@ -419,10 +421,12 @@ impl Reflow<'_> {
                 if self.cols == 1 {
                     return false;
                 }
-                // Packed rows are hard lines. The one-column case still
-                // needs narrow() to repair width-changing clusters.
                 packed.visit(self.dictionary, |cell| self.pending.push_glyph(cell));
-                self.emit_pending(false);
+                if row.wrapped {
+                    self.pending
+                        .resize(self.pending.len() + width - usize::from(row.used));
+                }
+                self.emit_pending(row.wrapped);
                 return true;
             }
             Content::Full(record) => (record, None),
@@ -634,6 +638,61 @@ impl Reflow<'_> {
     // again on the next resize. Keep the leading record's allocation.
     fn repartition(&mut self, rows: &mut [Saved], width: usize) -> bool {
         match rows {
+            [
+                Saved {
+                    data: Content::Packed(Packed::Heap(codes)),
+                    used,
+                    wrapped,
+                },
+            ] if !*wrapped
+                && self.cols > 1
+                && usize::from(*used) > self.cols
+                && usize::from(*used) <= 2 * self.cols =>
+            {
+                // Count backwards through the shorter suffix. A split
+                // inside a wide glyph needs explicit padding, so leave
+                // those rows to the general encoder.
+                let mut cut = codes.len();
+                let mut remaining = usize::from(*used);
+                while remaining > self.cols {
+                    cut -= 1;
+                    remaining -= usize::from(self.widths[usize::from(codes[cut])]);
+                }
+                if remaining != self.cols {
+                    return false;
+                }
+                let tail = Saved {
+                    data: Content::Packed(Packed::from_codes(codes.split_off(cut))),
+                    used: *used - self.cols as u16,
+                    wrapped: false,
+                };
+                *used = self.cols as u16;
+                while codes.last() == Some(&b' ') {
+                    codes.pop();
+                    *used -= 1;
+                }
+                *wrapped = true;
+                self.push(std::mem::take(&mut rows[0]));
+                self.push(tail);
+            }
+            [
+                Saved {
+                    data: Content::Packed(Packed::Heap(head)),
+                    used,
+                    wrapped,
+                },
+                Saved {
+                    data: Content::Packed(tail),
+                    used: end,
+                    wrapped: false,
+                },
+            ] if *wrapped && *end > 0 && width + usize::from(*end) <= self.cols => {
+                head.resize(head.len() + width - usize::from(*used), b' ');
+                head.extend_from_slice(tail.codes());
+                *used = width as u16 + *end;
+                *wrapped = false;
+                self.push(std::mem::take(&mut rows[0]));
+            }
             [
                 Saved {
                     data: Content::Full(record),
@@ -1031,7 +1090,14 @@ impl Grid {
             self.history.drain(..skip);
             (skip, evicted, VecDeque::with_capacity(slots), 0)
         };
+        let mut widths = [1; 256];
+        for (slot, cell) in self.dictionary.entries() {
+            if cell.flags == CellAttrs::WIDE_CHAR.bits() {
+                widths[128 + usize::from(slot)] = 2;
+            }
+        }
         let mut flow = Reflow {
+            widths,
             dictionary: &self.dictionary,
             cols,
             capacity: self.limit.saturating_add(self.rows),

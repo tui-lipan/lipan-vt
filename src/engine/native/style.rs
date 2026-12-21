@@ -46,6 +46,8 @@ fn extended(values: &[u16], rest: &mut impl Iterator<Item = u16>) -> Option<Cell
 
 /// Longest SGR parameter string remembered by the transition cache.
 pub(super) const SGR_KEY: usize = 23;
+const PALETTE_BITS: u32 = 4;
+const PALETTE_SIZE: usize = 1 << PALETTE_BITS;
 const SGR_SLOTS: usize = 256; // sgr_slot keeps the top eight bits; two-way sets
 
 // The pen produced by one SGR parameter string from one pen. SGR is a
@@ -117,7 +119,7 @@ fn parse_u8(bytes: &[u8]) -> Option<u8> {
 // A color component has at most three digits. Require its exact terminator
 // so compound attributes, partial reads and invalid colors fall back to the decoder
 // or the complete SGR parser without consuming any of that sequence.
-#[inline]
+#[inline(always)]
 fn component(bytes: &[u8], end: u8) -> Option<(u8, &[u8])> {
     let n = match bytes {
         [_, b, ..] if *b == end => 1,
@@ -194,9 +196,44 @@ impl State {
         }
         self.dcs.cancel_pending();
         if (fg, bg, underline) != initial {
-            self.screen.pen.style = Some(self.intern_colors(fg, bg, underline));
+            self.screen.pen.style = Some(self.rgb_style(fg, bg, underline));
         }
         Some(bytes)
+    }
+
+    // Per-glyph truecolor changes can churn the whole palette. Probe
+    // one slot and check the full key before sharing a cached style.
+    #[inline]
+    fn rgb_style(
+        &mut self,
+        fg: CellColor,
+        bg: CellColor,
+        underline: Option<CellColor>,
+    ) -> Rc<Style> {
+        if self.styles.len() < PALETTE_SIZE {
+            return self.intern_colors(fg, bg, underline);
+        }
+        let color = match (fg, bg) {
+            (CellColor::Rgb(r, g, b), _) | (_, CellColor::Rgb(r, g, b)) => [r, g, b, 0],
+            _ => return self.intern_colors(fg, bg, underline),
+        };
+        let hash = u32::from_le_bytes(color).wrapping_mul(0x9e37_79b9);
+        let slot = &mut self.styles[(hash >> (u32::BITS - PALETTE_BITS)) as usize];
+        if slot.fg != fg || slot.bg != bg || slot.underline != underline {
+            if let Some(style) = Rc::get_mut(slot) {
+                style.fg = fg;
+                style.bg = bg;
+                style.underline = underline;
+            } else {
+                *slot = Rc::new(Style {
+                    fg,
+                    bg,
+                    underline,
+                    ..Style::default()
+                });
+            }
+        }
+        slot.clone()
     }
 
     /// Dispatch a complete plain SGR exactly as the decoder and `csi_dispatch` would.
@@ -352,7 +389,7 @@ impl State {
         }
         // An intermediate style between adjacent SGR sequences may
         // never reach the grid. Reuse its allocation on eviction.
-        let evicted = (self.styles.len() == 16).then(|| self.styles.remove(0));
+        let evicted = (self.styles.len() == PALETTE_SIZE).then(|| self.styles.remove(0));
         let shared = if let Some(mut old) = evicted
             && let Some(style) = Rc::get_mut(&mut old)
         {

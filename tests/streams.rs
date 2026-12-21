@@ -52,6 +52,33 @@ fn successive_truecolor_changes_preserve_prior_cells_and_other_attributes() {
 }
 
 #[test]
+fn shared_truecolor_foregrounds_keep_distinct_backgrounds_and_underlines_in_history() {
+    // Overflow the palette, then change only one channel of each secondary
+    // color. Complete records can take the batch path, tiny reads cannot.
+    let mut input = String::new();
+    for i in 0..64 {
+        input += &format!("\x1b[38;2;1;2;3m\x1b[48;2;{i};4;5mx\x1b[58;2;6;{i};7my\x1b[m\r\n");
+    }
+    for size in [1, 64, input.len()] {
+        let mut term = Terminal::new(3, 10, 30);
+        for part in input.as_bytes().chunks(size) {
+            term.feed(part);
+        }
+        assert_eq!(term.history_size(), 30);
+        for i in 32u8..64 {
+            let row = term.row(usize::from(i - 32)).unwrap();
+            let cells = row.cells();
+            for cell in &cells[..2] {
+                assert_eq!(cell.foreground(), CellColor::Rgb(1, 2, 3));
+                assert_eq!(cell.background(), CellColor::Rgb(i, 4, 5));
+            }
+            assert_eq!(cells[0].underline(), None);
+            assert_eq!(cells[1].underline(), Some(CellColor::Rgb(6, i, 7)));
+        }
+    }
+}
+
+#[test]
 fn synchronized_output_and_alternate_screen_survive_host_timeout() {
     let mut term = Terminal::new(2, 8, 2);
     term.feed(b"one\r\ntwo\r\nthree");
@@ -745,6 +772,36 @@ fn mixed_prose_keeps_cursor_and_spacers_across_edits_and_rollover() {
                     .contains(CellAttrs::WIDE_CHAR_SPACER)
             );
             assert_eq!(row.cells()[5].combining(), &['\u{301}']);
+        }
+    }
+}
+
+#[test]
+fn repeated_complex_lines_evict_in_order_and_keep_their_marks() {
+    let line = "phase 1: déjà vu e\u{301} 界 🧑🏽‍🚀 complete\r\n";
+    for limit in [1, 7, 80] {
+        let mut batch = Terminal::new(4, 60, limit);
+        let mut single = Terminal::new(4, 60, limit);
+        for term in [&mut batch, &mut single] {
+            term.set_grapheme_clustering(true);
+            term.feed(b"start\r\n");
+        }
+        batch.feed(line.repeat(50).as_bytes());
+        for _ in 0..50 {
+            single.feed(line.as_bytes());
+        }
+        for term in [&mut batch, &mut single] {
+            term.feed(b"last\r\n");
+            term.resize(4, 25);
+        }
+        assert_eq!(batch.text(), single.text());
+        assert_eq!(batch.cursor(), single.cursor());
+        assert_eq!(batch.history_size(), single.history_size());
+        for i in 0..batch.total_lines() {
+            assert_eq!(
+                batch.row(i).unwrap().cells(),
+                single.row(i).unwrap().cells()
+            );
         }
     }
 }

@@ -1127,11 +1127,14 @@ impl Grid {
             return false;
         };
         let (record, edits) = match &row.data {
-            Content::Packed(row) => {
+            Content::Packed(packed) => {
                 if replay {
                     return false;
                 }
-                row.push_text(out, &self.dictionary);
+                packed.push_text(out, &self.dictionary);
+                if row.wrapped {
+                    out.extend(std::iter::repeat_n(' ', self.cols - usize::from(row.used)));
+                }
                 return true;
             }
             Content::Full(data) => (data, &NO_EDITS),
@@ -1418,6 +1421,12 @@ impl Grid {
             return None;
         }
         let c = char::from(byte);
+        // A byte stream starting at the left margin can grow without
+        // repeated allocations or writes to unobserved backing cells.
+        if self.x == 0 {
+            bytes.reserve(self.cols.min(128));
+            cached.deferred = Some(Default::default());
+        }
         match &cached.deferred {
             Some(view) if view.get().is_some() => return None,
             Some(_) => {}

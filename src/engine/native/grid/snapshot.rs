@@ -1116,7 +1116,11 @@ fn decode_dictionary(
     Ok(slots)
 }
 
-fn encode_record<'a>(rec: &'a Record, interner: &mut StyleInterner<'a>, out: &mut Vec<u8>) -> bool {
+fn encode_record<'a>(
+    rec: &'a Record,
+    out: &mut Vec<u8>,
+    mut intern: impl FnMut(&'a Option<Rc<Style>>) -> Option<u32>,
+) -> bool {
     let text = rec.text.as_bytes();
     out.extend_from_slice(&(text.len() as u32).to_le_bytes());
     out.extend_from_slice(text);
@@ -1130,7 +1134,7 @@ fn encode_record<'a>(rec: &'a Record, interner: &mut StyleInterner<'a>, out: &mu
         out.extend_from_slice(&run.start.to_le_bytes());
         out.extend_from_slice(&run.end.to_le_bytes());
         out.extend_from_slice(&run.flags.to_le_bytes());
-        let Some(style_id) = interner.intern(&run.style) else {
+        let Some(style_id) = intern(&run.style) else {
             return false;
         };
         out.extend_from_slice(&style_id.to_le_bytes());
@@ -1572,7 +1576,7 @@ impl Grid {
         let mut bases_buf = Vec::with_capacity(bases.len() * 64);
         bases_buf.extend_from_slice(&(bases.len() as u32).to_le_bytes());
         for base in &bases {
-            if !encode_record(base, &mut interner, &mut bases_buf) {
+            if !encode_record(base, &mut bases_buf, |s| interner.intern(s)) {
                 return Ok(false);
             }
         }
@@ -1592,12 +1596,27 @@ impl Grid {
                 Content::Full(rec) => {
                     rows_buf.push(ROW_FULL_STYLED | wrap);
                     rows_buf.extend_from_slice(&saved.used.to_le_bytes());
-                    if !encode_record(rec, &mut interner, &mut rows_buf) {
+                    if !encode_record(rec, &mut rows_buf, |s| interner.intern(s)) {
+                        return Ok(false);
+                    }
+                }
+                Content::Packed(packed) if saved.wrapped => {
+                    // TLNH v1 packed rows must end in a hard break. Expand only
+                    // the soft-wrapped part, using the dictionary's style ids.
+                    let line = packed.decode(usize::from(saved.used), &self.dictionary);
+                    let mut rec = Record::default();
+                    rec.write(&line.cells);
+                    rows_buf.push(ROW_FULL_STYLED | wrap);
+                    rows_buf.extend_from_slice(&saved.used.to_le_bytes());
+                    if !encode_record(&rec, &mut rows_buf, |style| match style {
+                        None => Some(0),
+                        Some(rc) => interner.by_ptr.get(&(Rc::as_ptr(rc) as usize)).copied(),
+                    }) {
                         return Ok(false);
                     }
                 }
                 Content::Packed(packed) => {
-                    rows_buf.push(ROW_PACKED | wrap);
+                    rows_buf.push(ROW_PACKED);
                     rows_buf.extend_from_slice(&saved.used.to_le_bytes());
                     let codes = packed.codes();
                     rows_buf.extend_from_slice(&(codes.len() as u16).to_le_bytes());
@@ -1887,5 +1906,54 @@ mod tests {
         assert!(!is_narrow_utf8_exact("a\0", 2));
         assert!(!is_narrow_utf8_exact("é", 2));
         assert!(!is_narrow_utf8_exact("漢", 1));
+    }
+
+    #[test]
+    fn wrapped_packed_history_survives_resize_tracking_and_snapshot() {
+        use crate::integration::{ResizeRequest, TrackedPoint};
+        let line = format!("{}end", "👩🏽‍🚀 abc ".repeat(12));
+        let mut term = crate::Terminal::new(1, 100, 50);
+        term.set_grapheme_clustering(true);
+        term.feed(format!("{line}\r\n").as_bytes());
+        let original = term.row(0).unwrap().cells().to_vec();
+        // Eight complete clusters, including an ordinary trailing blank.
+        term.resize(1, 56);
+        assert!(term.row(0).unwrap().wrapped());
+        assert_eq!(
+            term.text(),
+            format!("{}\n{}end\n", "👩🏽‍🚀 abc ".repeat(8), "👩🏽‍🚀 abc ".repeat(4))
+        );
+        let grid = term.engine.primary_grid_mut();
+        assert!(matches!(grid.history[0].data, Content::Packed(_)));
+        let mut bytes = Vec::new();
+        assert!(grid.write_tlnh_snapshot(&mut bytes).unwrap());
+        let mut snapshot = DecodedHistorySnapshot::decode(&bytes).unwrap();
+        let mut restored = Grid::new(1, 56, 50);
+        assert_eq!(
+            restored
+                .prepend_history_snapshot_step(&mut snapshot, None)
+                .unwrap(),
+            2
+        );
+        for y in 0..2 {
+            assert_eq!(restored.row(y), grid.row(y));
+            assert_eq!(restored.wrapped(y), grid.wrapped(y));
+        }
+        let point = TrackedPoint {
+            absolute_line: 1,
+            column: 2,
+            alt_screen: false,
+        };
+        let request = ResizeRequest {
+            rows: 1,
+            cols: 100,
+            prompt: None,
+            track: Some(&[point]),
+        };
+        let moved = grid.resize(&request, false);
+        assert_eq!(moved.relocated, Some(vec![Some((0, 58))]));
+        assert_eq!(grid.row(0).as_ref(), original.as_slice());
+        restored.resize(&request, false);
+        assert_eq!(restored.row(0), grid.row(0));
     }
 }

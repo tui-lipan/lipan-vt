@@ -697,14 +697,8 @@ impl TerminalEngine for NativeEngine {
             && !parser::may_end_sync(bytes)
         {
             self.held.extend_from_slice(bytes);
-        } else if ground && matches!(bytes, [32..=126]) {
-            self.state.print_byte(bytes[0]);
-        } else if ground
-            && matches!(bytes, [0xe4..=0xe9, _, _])
-            && let Some(n) = self.state.append_han(&[], bytes)
-        {
-            // A complete single ideograph has no trailing bytes to stash.
-            debug_assert_eq!(n, bytes.len());
+        } else if ground && self.state.print_single(bytes) {
+            // Complete single character. No trailing input to stash.
         } else if ground && bytes == b"\r" {
             self.state.carriage_return();
         } else if ground && bytes == b"\n" {

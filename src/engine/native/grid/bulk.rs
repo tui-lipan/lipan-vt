@@ -279,24 +279,38 @@ impl State {
             self.step.evicted += (grid.history.len() + archived).saturating_sub(grid.limit);
             if grid.limit != 0 {
                 grid.predictor = None;
-                let mut period: Vec<_> = grid
-                    .live
-                    .iter()
-                    .take(height)
-                    .map(|row| {
-                        let mut saved = Saved::default();
-                        saved.write(row.view(), row.wrapped);
-                        saved
-                    })
-                    .collect();
-                // Only the last history window survives. Keep whole
-                // periods so a partial first row stays aligned.
-                let periods = (archived / height).min(grid.limit.div_ceil(height));
-                for _ in 0..periods {
-                    for row in &mut period {
-                        let copy = row.patched(NO_EDITS, row.wrapped);
-                        grid.history_slot();
-                        grid.push_history(copy);
+                // A hard line can share one complete record across the
+                // retained window. Evict and append its copies in bulk,
+                // even when combining marks ruled out compact encoding.
+                if height == 1 && !grid.live[0].wrapped {
+                    let mut row = grid.history_slot();
+                    row.write(grid.live[0].view(), false);
+                    grid.push_history(row);
+                    let remaining = archived.min(grid.limit) - 1;
+                    if remaining > 0 {
+                        let repeated = grid.repeat_previous(remaining);
+                        debug_assert!(repeated, "a freshly written row is a full record");
+                    }
+                } else {
+                    let mut period: Vec<_> = grid
+                        .live
+                        .iter()
+                        .take(height)
+                        .map(|row| {
+                            let mut saved = Saved::default();
+                            saved.write(row.view(), row.wrapped);
+                            saved
+                        })
+                        .collect();
+                    // Only the last history window survives. Keep whole
+                    // periods so a partial first row stays aligned.
+                    let periods = (archived / height).min(grid.limit.div_ceil(height));
+                    for _ in 0..periods {
+                        for row in &mut period {
+                            let copy = row.patched(NO_EDITS, row.wrapped);
+                            grid.history_slot();
+                            grid.push_history(copy);
+                        }
                     }
                 }
                 if grid.offset > 0 {
@@ -688,7 +702,11 @@ impl State {
             ) {
                 self.screen.pen.clone_from(self.pens.pen(*pen));
                 if let Some(tail) = self.rgb_run(&line[n..]) {
-                    *pen = self.pens.id(&self.screen.pen)?;
+                    // Truecolor pens often change on every row. Preserve
+                    // adjacent equal spans without indexing one-off colors.
+                    if !super::super::style::same_pen(&self.screen.pen, self.pens.pen(*pen)) {
+                        *pen = self.pens.push(&self.screen.pen)?;
+                    }
                     line = tail;
                     continue;
                 }
@@ -812,7 +830,55 @@ impl super::Cached {
     }
 }
 
+// Two continuation bytes and a lead in E4..=E9 encode one Han
+// ideograph exactly for U+4E00..=U+9FFF.
+#[inline]
+fn han_scalar(a: u8, b: u8, c: u8) -> Option<char> {
+    if u16::from_be_bytes([b, c]) & 0xc0c0 != 0x8080 || !(0xe4..=0xe9).contains(&a) {
+        return None;
+    }
+    let cp = (u32::from(a & 15) << 12) | (u32::from(b & 63) << 6) | u32::from(c & 63);
+    char::from_u32(cp).filter(|&ch| ch >= '\u{4e00}')
+}
+
+// The row is valid UTF-8. A Han glyph plus its implicit wide spacer
+// fits in the final four bytes, ending with a zero byte.
+#[inline]
+fn ends_in_han(out: &str) -> bool {
+    matches!(
+        out.as_bytes().last_chunk::<4>(),
+        Some([0xe5..=0xe9, _, _, 0] | [0xe4, 0xb8..=0xbf, _, 0])
+    )
+}
+
 impl Grid {
+    // When a single complete ideograph continues a deferred wide run,
+    // no provisional writes or scan for its end are needed.
+    #[inline]
+    pub(in super::super) fn append_ideograph(
+        &mut self,
+        [a, b, c]: [u8; 3],
+    ) -> Option<(usize, char, ())> {
+        if self.pending_wrap || self.x + 2 > self.cols {
+            return None;
+        }
+        let scalar = han_scalar(a, b, c)?;
+        let cached = self.live[self.y].cached.as_mut()?;
+        if self.x != cached.used || cached.deferred.as_ref()?.get().is_some() {
+            return None;
+        }
+        let super::LiveText::Encoded(out) = &mut cached.text else {
+            return None;
+        };
+        if !ends_in_han(out) {
+            return None;
+        }
+        out.push(scalar);
+        out.push(CONTINUATION);
+        cached.used += 2;
+        Some((cached.used, scalar, ()))
+    }
+
     // Validate UTF-8 while encoding complete Han triples, stopping at
     // controls or a partial final scalar. Give the *whole* run back to
     // the decoder for malformed input and uncertain cluster boundaries.
@@ -833,10 +899,7 @@ impl Grid {
         let ascii = matches!(cached.text, super::LiveText::Ascii(_));
         let out = match &mut cached.text {
             super::LiveText::Encoded(out) => {
-                if !matches!(
-                    out.as_bytes().last_chunk::<4>(),
-                    Some([0xe5..=0xe9, _, _, 0] | [0xe4, 0xb8..=0xbf, _, 0])
-                ) {
+                if !ends_in_han(out) {
                     return None;
                 }
                 if !prefix.is_empty() {
@@ -848,20 +911,18 @@ impl Grid {
         };
         let start = out.len() - prefix.len();
         let mut tail = bytes;
-        out.reserve(bytes.len() / 3 * 4);
+        // Avoid repeated reallocation as individual glyphs fill a row.
+        // Each ideograph and its spacer take four bytes for two columns.
+        if self.x == 0 && bytes.len() == 3 {
+            out.reserve(self.cols.min(128) * 2);
+        } else {
+            out.reserve(bytes.len() / 3 * 4);
+        }
         let mut last = None;
         while let &[a, b, c, ref rest @ ..] = tail {
-            // U+4E00..=U+9FFF with two valid continuation bytes.
-            if !(matches!(a, 0xe5..=0xe9) || a == 0xe4 && b >= 0xb8)
-                || (b & 0xc0) != 0x80
-                || (c & 0xc0) != 0x80
-            {
+            let Some(scalar) = han_scalar(a, b, c) else {
                 break;
-            }
-            let scalar = char::from_u32(
-                (u32::from(a & 15) << 12) | (u32::from(b & 63) << 6) | u32::from(c & 63),
-            )
-            .expect("validated Han ideograph");
+            };
             last = Some(scalar);
             out.push(scalar);
             out.push(CONTINUATION);

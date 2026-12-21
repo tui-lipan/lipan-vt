@@ -276,12 +276,21 @@ impl State {
     }
 
     #[inline]
-    pub(super) fn print_byte(&mut self, byte: u8) {
-        if self
-            .append_unstyled(|grid| grid.append_byte(byte))
-            .is_none()
-        {
-            self.print_ascii(&[byte]);
+    pub(super) fn print_single(&mut self, bytes: &[u8]) -> bool {
+        match *bytes {
+            [byte @ 32..=126] => {
+                if self
+                    .append_unstyled(|grid| grid.append_byte(byte))
+                    .is_none()
+                {
+                    self.print_ascii(bytes);
+                }
+                true
+            }
+            [a @ 0xe4..=0xe9, b, c] => self
+                .append_unstyled(|grid| grid.append_ideograph([a, b, c]))
+                .is_some(),
+            _ => false,
         }
     }
 

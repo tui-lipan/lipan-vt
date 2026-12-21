@@ -43,3 +43,15 @@ fn invalid_han_suffix_or_wrap_replays_ascii_prefix_once() {
         assert_eq!(term.cursor().column, 2);
     }
 }
+
+#[test]
+fn single_character_writes_preserve_repetition_and_unfinished_scalars() {
+    let mut term = Terminal::new(1, 16, 0);
+    for c in "ab一\u{9fff}".chars() {
+        term.feed(c.encode_utf8(&mut [0; 4]).as_bytes());
+    }
+    term.feed(b"\x1b[b");
+    term.feed(b"\xe6\x97x");
+    assert_eq!(term.text(), "ab一\u{9fff}\u{9fff}\u{fffd}x");
+    assert_eq!(term.cursor().column, 10);
+}

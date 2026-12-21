@@ -89,12 +89,18 @@ impl Pens {
         if let Some(&id) = self.ids.get(&key) {
             return Some(id);
         }
+        let id = self.push(pen)?;
+        self.ids.insert(key, id);
+        Some(id)
+    }
+
+    /// Keep a batch-local pen without building a hash entry for it.
+    pub(super) fn push(&mut self, pen: &Cell) -> Option<u16> {
         let id = u16::try_from(self.cells.len())
             .ok()
             .filter(|&id| id != EMPTY)?;
         // The table owns the style, so its address cannot be reused.
         self.cells.push(pen.clone());
-        self.ids.insert(key, id);
         Some(id)
     }
 

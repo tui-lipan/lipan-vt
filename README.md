@@ -11,7 +11,7 @@ Use Rust 1.96 or later. Add the crate to your Cargo manifest.
 
 ```toml
 [dependencies]
-lipan-vt = "0.2.0"
+lipan-vt = "0.2.1"
 ```
 
 A single terminal retains incomplete sequences between calls.

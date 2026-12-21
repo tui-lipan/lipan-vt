@@ -1,0 +1,6 @@
+case	widths	lipan_narrow_ms	alacritty_narrow_ms	ghostty_narrow_ms	rio_narrow_ms	narrow_leader	lipan_widen_ms	alacritty_widen_ms	ghostty_widen_ms	rio_widen_ms	widen_leader	excluded_from_ranking
+resize-ascii-10k	120->72	0.498	4.678	0.959	1.435	lipan-vt	0.308	2.201	0.693	0.490	lipan-vt	none
+resize-styled-10k	120->72	1.307	4.740	6.357	1.577	lipan-vt	1.050	2.237	6.035	0.474	rio-vt	none
+resize-cjk-10k	120->72	0.763	4.647	1.139	1.898	lipan-vt	0.367	1.950	0.862	0.581	lipan-vt	none
+resize-emoji-10k	120->72	0.602	9.453	9.441	1.943	lipan-vt	0.243	4.628	7.731	0.486	lipan-vt	alacritty_terminal: no DEC 2027 grapheme clustering
+resize-styled-50k-full	120->70	11.471	28.804	35.721	14.175	lipan-vt	3.448	5.128	15.872	1.506	rio-vt	none

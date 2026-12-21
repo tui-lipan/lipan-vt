@@ -1,0 +1,10 @@
+case	unit	lipan	alacritty	ghostty	rio	leader	details	excluded_from_ranking
+viewport-full	ns	5012.4	11252.9	49019.1	24882.4	lipan-vt	lipan-vt(rows=40.00,fresh_eq=true); alacritty_terminal(rows=40.00,fresh_eq=true); libghostty-vt(rows=40.00,fresh_eq=true); rio-vt(rows=40.00,fresh_eq=true)	none
+damage-cursor-only	ns	55.0	58.9	2511.4	58.7	lipan-vt	lipan-vt(rows=2.00,fresh_eq=true); alacritty_terminal(rows=2.00,fresh_eq=true); libghostty-vt(rows=2.00,fresh_eq=true); rio-vt(rows=0.00,fresh_eq=true)	none
+damage-single-char	ns	40.7	52.6	1060.0	715.4	lipan-vt	lipan-vt(rows=1.00,fresh_eq=true); alacritty_terminal(rows=1.00,fresh_eq=true); libghostty-vt(rows=1.00,fresh_eq=true); rio-vt(rows=1.00,fresh_eq=true)	none
+damage-status-row	ns	235.2	376.3	3585.6	724.7	lipan-vt	lipan-vt(rows=3.00,fresh_eq=true); alacritty_terminal(rows=3.00,fresh_eq=true); libghostty-vt(rows=3.00,fresh_eq=true); rio-vt(rows=1.00,fresh_eq=true)	none
+damage-scroll-region	ns	4078.7	11381.8	38287.6	26732.2	lipan-vt	lipan-vt(rows=38.00,fresh_eq=true); alacritty_terminal(rows=40.00,fresh_eq=true); libghostty-vt(rows=39.00,fresh_eq=true); rio-vt(rows=40.00,fresh_eq=true)	none
+damage-full-repaint	ns	5289.2	12563.8	48036.5	27291.7	lipan-vt	lipan-vt(rows=40.00,fresh_eq=true); alacritty_terminal(rows=40.00,fresh_eq=true); libghostty-vt(rows=40.00,fresh_eq=true); rio-vt(rows=40.00,fresh_eq=true)	none
+extract-ascii-50k	ms	0.669	18.536	9.989	15.622	lipan-vt	lipan-vt(bytes=4900000,lines=50000,hist=49961); alacritty_terminal(bytes=4900000,lines=50000,hist=49961); libghostty-vt(bytes=4899999,lines=50000,hist=49961); rio-vt(bytes=4899999,lines=50000,hist=49961)	none
+extract-styled-50k	ms	0.626	17.757	10.034	15.415	lipan-vt	lipan-vt(bytes=4950000,lines=50000,hist=49961); alacritty_terminal(bytes=4950000,lines=50000,hist=49961); libghostty-vt(bytes=4949999,lines=50000,hist=49961); rio-vt(bytes=4949999,lines=50000,hist=49961)	none
+extract-unicode-10k	ms	1.434	3.143	2.018	2.845	lipan-vt	lipan-vt(bytes=1330000,lines=10000,hist=9961); alacritty_terminal(bytes=1330000,lines=10000,hist=9961); libghostty-vt(bytes=1329999,lines=10000,hist=9961); rio-vt(bytes=1329999,lines=10000,hist=9961)	none

@@ -1,5 +1,8 @@
 # Engine qualification
 
+The [0.2.1 qualification](release-0.2.1/) compares Ryzen and hosted EPYC,
+traces the emoji and RGB regressions and separates adapter and engine gains.
+
 The [fragmented input follow-up](fragmented-streams/) covers the five remaining
 ingestion gaps, changing history and paired comparisons against 0.2.0.
 

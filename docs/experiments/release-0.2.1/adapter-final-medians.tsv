@@ -1,0 +1,7 @@
+case	unit	baseline	candidate
+observe viewport-full	ns	12771.67	4980.27
+observe damage-cursor-only	ns	54.38	55.92
+observe damage-single-char	ns	43.37	40.74
+observe damage-status-row	ns	418.99	234.65
+observe damage-scroll-region	ns	11216.68	4102.26
+observe damage-full-repaint	ns	14214.56	5292.05

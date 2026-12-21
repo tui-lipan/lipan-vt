@@ -1,0 +1,57 @@
+input	chunk_bytes	orig21	input_bytes	lipan_mib_s	alacritty_mib_s	ghostty_mib_s	rio_mib_s	leader	lipan_vs_alacritty	lipan_vs_ghostty	lipan_vs_rio	excluded_from_ranking
+plain	64	1	4194322	1547.58	180.00	795.73	803.91	lipan-vt	8.60x	1.94x	1.93x	none
+mixed	64	1	4194820	306.65	166.73	199.01	214.77	lipan-vt	1.84x	1.54x	1.43x	none
+nvim	4096	1	2157184	458.21	204.50	277.98	372.32	lipan-vt	2.24x	1.65x	1.23x	none
+btop	4096	1	2304896	287.27	213.11	258.01	280.78	lipan-vt	1.35x	1.11x	1.02x	none
+sync	4096	1	4199443	1497.06	191.41	882.07	701.31	lipan-vt	7.82x	-	2.13x	libghostty-vt: ED 2 clears without pushing scrollback (0 vs 2000 history rows)
+raw	4096	1	4198769	1606.57	194.83	884.93	711.63	lipan-vt	8.25x	-	2.26x	libghostty-vt: ED 2 clears without pushing scrollback (0 vs 2000 history rows)
+cjk	4096	1	4455000	989.40	203.03	568.22	680.55	lipan-vt	4.87x	1.74x	1.45x	none
+emoji	4096	1	3500008	151.04	151.29	85.38	88.14	lipan-vt	-	1.77x	1.71x	alacritty_terminal: no DEC 2027 grapheme clustering
+plain	65536	1	4194322	10968.63	190.83	1417.07	940.74	lipan-vt	57.48x	7.74x	11.66x	none
+mixed	65536	1	4194820	1895.08	183.81	213.62	238.38	lipan-vt	10.31x	8.87x	7.95x	none
+em	65536	1	4194360	2838.84	204.02	317.97	293.66	lipan-vt	13.91x	-	9.67x	libghostty-vt: legacy-mode Regional Indicators are width 2 vs unicode-width 1
+plain	9999999	1	4194322	25152.75	193.59	1402.90	942.77	lipan-vt	129.93x	17.93x	26.68x	none
+mixed	9999999	1	4194820	14327.95	185.47	213.80	238.80	lipan-vt	77.25x	67.02x	60.00x	none
+sync	9999999	1	4199443	1569.92	188.62	870.78	714.89	lipan-vt	8.32x	-	2.20x	libghostty-vt: ED 2 clears without pushing scrollback (0 vs 2000 history rows)
+two	9999999	1	4194680	15943.65	166.65	171.17	188.11	lipan-vt	95.67x	93.14x	84.76x	none
+bare	9999999	1	4194344	19874.78	171.57	268.92	236.65	lipan-vt	115.84x	73.91x	83.99x	none
+unique	9999999	1	4244537	849.54	290.31	219.81	272.68	lipan-vt	2.93x	3.86x	3.12x	none
+latin	9999999	1	4194372	3036.43	188.67	1053.36	466.90	lipan-vt	16.09x	2.88x	6.50x	none
+cyr	9999999	1	4194395	3668.78	214.68	863.10	618.34	lipan-vt	17.09x	4.25x	5.93x	none
+east	9999999	1	4194333	3449.19	209.36	769.89	647.67	lipan-vt	16.48x	4.48x	5.33x	none
+em	9999999	1	4194360	21184.14	206.76	319.91	293.26	lipan-vt	102.46x	-	72.24x	libghostty-vt: legacy-mode Regional Indicators are width 2 vs unicode-width 1
+plain	32	0	4194322	1148.34	171.79	554.44	662.36	lipan-vt	6.68x	2.07x	1.73x	none
+plain	128	0	4194322	1574.59	183.96	1060.05	820.09	lipan-vt	8.56x	1.49x	1.92x	none
+plain	4096	0	4194322	3165.99	191.59	1403.39	934.87	lipan-vt	16.52x	2.26x	3.39x	none
+nvim	127	0	2157184	415.08	188.59	257.39	335.35	lipan-vt	2.20x	1.61x	1.24x	none
+nvim	1024	0	2157184	446.94	196.94	275.54	364.68	lipan-vt	2.27x	1.62x	1.23x	none
+nvim	65536	0	2157184	468.57	208.00	277.30	376.69	lipan-vt	2.25x	1.69x	1.24x	none
+unique	64	0	4244537	467.12	249.15	207.49	238.43	lipan-vt	1.87x	2.25x	1.96x	none
+unique	4096	0	4244537	833.11	287.21	219.48	274.00	lipan-vt	2.90x	3.80x	3.04x	none
+mixed	4096	0	4194820	387.76	183.81	212.20	237.73	lipan-vt	2.11x	1.83x	1.63x	none
+cjk	64	0	4455000	577.27	194.54	377.77	368.38	lipan-vt	2.97x	1.53x	1.57x	none
+emoji	64	0	3500008	116.77	140.71	76.37	78.88	lipan-vt	-	1.53x	1.48x	alacritty_terminal: no DEC 2027 grapheme clustering
+plain	16	0	4194322	782.51	164.73	422.30	502.15	lipan-vt	4.75x	1.85x	1.56x	none
+plain	256	0	4194322	1704.82	188.62	1175.82	862.11	lipan-vt	9.04x	1.45x	1.98x	none
+plain	512	0	4194322	1825.58	191.23	1286.16	900.85	lipan-vt	9.55x	1.42x	2.03x	none
+plain	1024	0	4194322	1922.70	190.61	1358.34	927.58	lipan-vt	10.09x	1.42x	2.07x	none
+plain	2048	0	4194322	2744.57	189.09	1408.79	929.95	lipan-vt	14.51x	1.95x	2.95x	none
+mixed	16	0	4194820	295.17	170.05	191.10	207.97	lipan-vt	1.74x	1.54x	1.42x	none
+mixed	128	0	4194820	346.74	174.74	205.35	227.42	lipan-vt	1.98x	1.69x	1.52x	none
+mixed	256	0	4194820	343.88	178.21	207.10	230.04	lipan-vt	1.93x	1.66x	1.49x	none
+mixed	512	0	4194820	348.61	179.49	211.63	233.52	lipan-vt	1.94x	1.65x	1.49x	none
+mixed	1024	0	4194820	307.87	182.98	212.41	236.68	lipan-vt	1.68x	1.45x	1.30x	none
+mixed	2048	0	4194820	297.59	183.82	213.38	237.13	lipan-vt	1.62x	1.39x	1.25x	none
+nvim	64	0	2157184	406.22	185.64	251.16	320.77	lipan-vt	2.19x	1.62x	1.27x	none
+nvim	256	0	2157184	421.95	194.45	264.34	349.04	lipan-vt	2.17x	1.60x	1.21x	none
+emoji	256	0	3500008	129.03	147.07	82.04	86.75	lipan-vt	-	1.57x	1.49x	alacritty_terminal: no DEC 2027 grapheme clustering
+emoji	1024	0	3500008	144.93	151.39	85.04	87.57	lipan-vt	-	1.70x	1.66x	alacritty_terminal: no DEC 2027 grapheme clustering
+mixed	8	0	4194820	244.65	177.09	182.50	201.50	lipan-vt	1.38x	1.34x	1.21x	none
+nvim	16	0	2157184	358.31	169.96	230.16	303.72	lipan-vt	2.11x	1.56x	1.18x	none
+bare	16	0	4194344	272.87	158.18	233.05	204.80	lipan-vt	1.72x	1.17x	1.33x	none
+plain	192	0	4194322	1568.93	187.43	1150.11	840.03	lipan-vt	8.37x	1.36x	1.87x	none
+plain	384	0	4194322	1730.38	190.19	1227.88	883.48	lipan-vt	9.10x	1.41x	1.96x	none
+changing-lines	64	0	4973343	1143.88	182.40	823.20	805.90	lipan-vt	6.27x	1.39x	1.42x	none
+changing-lines	4096	0	4973343	2086.61	193.73	1453.22	936.84	lipan-vt	10.77x	1.44x	2.23x	none
+random-rgb	4096	0	4433215	595.99	249.34	199.03	241.24	lipan-vt	2.39x	2.99x	2.47x	none
+nvim-once	4096	0	16853	171.03	131.21	110.05	187.50	rio-vt	1.30x	1.55x	0.91x	none

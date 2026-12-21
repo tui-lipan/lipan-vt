@@ -1,6 +1,18 @@
 # Rozi integration on Linux
 
-## Release candidate
+## 0.2.1
+
+Both Rozi clients at 2e163b7 and tui-lipan eae46b6b passed with lipan-vt
+3c90370. Each scratch lockfile resolved one local 0.2.1. Both offline
+builds and the session scrollback test passed. The private Sway check
+below used a 1280×720 headless output, pixman and llvmpipe over Vulkan.
+The 1276×692 Desktop frame showed Japanese, the globe and accented text.
+After Desktop detached, Neovim reached line 801 and quitting restored
+the 1,024 ordered records with decomposed accents and the return marker.
+This check covers a Linux PTY and software rendering. Hardware acceleration
+and input-to-display latency remain unmeasured.
+
+## 0.2.0 release candidate
 
 We repeated the checks below with Rozi and Rozi Desktop at the same 0.4.0
 revision, tui-lipan eae46b6b and lipan-vt 55e6658. For this run, patch the

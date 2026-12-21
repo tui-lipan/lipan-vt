@@ -1,0 +1,6 @@
+case	timer_overhead_ns	lipan_amort_ns	alacritty_amort_ns	ghostty_amort_ns	rio_amort_ns	lipan_p99_ns	alacritty_p99_ns	ghostty_p99_ns	rio_p99_ns	leader_amort	excluded_from_ranking
+lat-ascii-1b	34.6	8.4	9.1	12.7	11.4	60	31	31	31	lipan-vt	none
+lat-cjk-3b	34.6	12.7	12.8	22.6	18.9	70	40	41	41	lipan-vt	none
+lat-emoji-cluster	34.6	68.8	39.4	89.1	90.1	361	481	431	201	lipan-vt	alacritty_terminal: no DEC 2027 grapheme clustering
+lat-styled-small	34.6	34.3	69.0	71.6	64.8	120	100	601	101	lipan-vt	none
+lat-readline-edit	34.6	58.1	174.0	98.7	83.1	81	201	131	111	lipan-vt	none

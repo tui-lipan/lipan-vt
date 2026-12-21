@@ -1,5 +1,6 @@
 //! Standalone benchmark runner for local `lipan-vt`.
 
+use lipan_vt::integration::CellRead;
 use lipan_vt::{Cell, CellAttrs, CellColor, NamedColor, Terminal, TerminalDamage};
 use standalone_vt_common::canonical::{
     ATTR_BOLD, ATTR_DIM, ATTR_HIDDEN, ATTR_INVERSE, ATTR_ITALIC, ATTR_STRIKEOUT, ATTR_UNDERLINE,
@@ -91,6 +92,34 @@ fn map_cell(cell: &Cell) -> CanonicalCell {
     )
 }
 
+// Match the renderer's ASCII run contract. Every destination cell is
+// still written, including blanks and the first cell of a damaged span.
+fn map_cells(dst: &mut [CanonicalCell], src: &[Cell]) {
+    let n = dst.len().min(src.len());
+    let mut i = 0;
+    while i < n {
+        let first = &src[i];
+        let mapped = map_cell(first);
+        dst[i] = mapped;
+        i += 1;
+        if !matches!(mapped.ch, ' '..='~')
+            || !first.combining().is_empty()
+            || mapped.attrs & (ATTR_WIDE | ATTR_WIDE_SPACER) != 0
+        {
+            continue;
+        }
+        while i < n {
+            let cell = &src[i];
+            let ch = cell.character();
+            if !matches!(ch, ' '..='~') || !cell.continues_run(first) {
+                break;
+            }
+            dst[i] = CanonicalCell { ch, ..mapped };
+            i += 1;
+        }
+    }
+}
+
 impl VtEngine for LipanEngine {
     const NAME: &'static str = "lipan-vt";
     const VERSION: &'static str = "local";
@@ -135,9 +164,7 @@ impl VtEngine for LipanEngine {
         for y in 0..rows {
             if let Some(row) = self.vt.row(hist + y) {
                 let dst = mirror.row_mut(y);
-                for (d, cell) in dst.iter_mut().zip(row.cells().iter()) {
-                    *d = map_cell(cell);
-                }
+                map_cells(dst, row.cells());
             }
         }
         mirror.cursor = self.cursor();
@@ -164,8 +191,9 @@ impl VtEngine for LipanEngine {
                         let left = usize::from(d.left).min(cells.len());
                         let right = usize::from(d.right).min(cells.len().saturating_sub(1));
                         let dst = mirror.row_mut(y);
-                        for x in left..=right.min(dst.len().saturating_sub(1)) {
-                            dst[x] = map_cell(&cells[x]);
+                        let end = (right + 1).min(dst.len()).min(cells.len());
+                        if left < end {
+                            map_cells(&mut dst[left..end], &cells[left..end]);
                         }
                         count += 1;
                     }
@@ -196,6 +224,30 @@ mod tests {
         APP_RECORDINGS, DEFAULT_COLS, DEFAULT_ROWS, build_resize_workload, default_corpus_dir,
         find_resize_spec, load_corpus_file, styled_viewport_line,
     };
+
+    #[test]
+    fn run_conversion_matches_scalar_cells_at_every_damage_boundary() {
+        let mut term = Terminal::new(1, 64, 0);
+        term.set_grapheme_clustering(true);
+        term.feed(
+            concat!(
+                "ABe\u{301}cd界XY👩🏽‍🚀 fg",
+                "\x1b[1;31mred\x1b[38;2;50;90;30mRGB\x1b[m",
+                "\x1b]8;;https://example.org\x1b\\link\x1b]8;;\x1b\\end",
+            )
+            .as_bytes(),
+        );
+        let row = term.row(0).unwrap();
+        let cells = row.cells();
+        let expected: Vec<_> = cells.iter().map(map_cell).collect();
+        for left in 0..cells.len() {
+            for end in left..=cells.len() {
+                let mut dst = vec![CanonicalCell::default(); end - left];
+                map_cells(&mut dst, &cells[left..end]);
+                assert_eq!(dst, expected[left..end], "span {left}..{end}");
+            }
+        }
+    }
 
     #[test]
     fn styled_viewport_matches_independent_expected() {

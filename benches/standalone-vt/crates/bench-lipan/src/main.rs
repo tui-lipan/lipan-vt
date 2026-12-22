@@ -221,9 +221,48 @@ mod tests {
         check_app_expected, check_lines_match, expected_styled_viewport,
     };
     use standalone_vt_common::workloads::{
-        APP_RECORDINGS, DEFAULT_COLS, DEFAULT_ROWS, build_resize_workload, default_corpus_dir,
-        find_resize_spec, load_corpus_file, styled_viewport_line,
+        APP_RECORDINGS, DEFAULT_COLS, DEFAULT_HISTORY, DEFAULT_ROWS, build_latency_workload,
+        build_resize_workload, default_corpus_dir, find_resize_spec, load_corpus_file,
+        styled_viewport_line,
     };
+
+    #[test]
+    fn clustered_latency_writes_keep_every_glyph_and_spacer() {
+        let work = build_latency_workload("lat-emoji-cluster");
+        let seed: String = (0..60).map(|i| format!("seed line {i:03}\r\n")).collect();
+        let mut engine = LipanEngine::new(DEFAULT_ROWS, DEFAULT_COLS, DEFAULT_HISTORY);
+        engine.feed(seed.as_bytes());
+        engine.feed(&work.setup_bytes);
+        for write in &work.writes {
+            engine.feed(write);
+        }
+
+        // This schedule contains only complete two-column clusters and CRLF.
+        // Check the retained rows too, including the final partial row.
+        let lines = work.writes.split(|w| w == b"\r\n");
+        let mut end = (0, 0);
+        for (i, line) in lines.enumerate() {
+            let row = engine.vt.row(60 + i).unwrap();
+            let cells = row.cells();
+            for (pair, glyph) in cells.chunks_exact(2).zip(line) {
+                let lead = &pair[0];
+                assert!(lead.attributes().contains(CellAttrs::WIDE_CHAR));
+                assert!(pair[1].attributes().contains(CellAttrs::WIDE_CHAR_SPACER));
+                assert!(
+                    std::iter::once(lead.character())
+                        .chain(lead.combining().iter().copied())
+                        .eq(str::from_utf8(glyph).unwrap().chars())
+                );
+            }
+            let width = line.len() * 2;
+            assert!(cells[width..].iter().all(|cell| cell.character() == ' '
+                && cell.combining().is_empty()
+                && cell.attributes() == CellAttrs::empty()));
+            end = (60 + i, width);
+        }
+        let cursor = engine.vt.cursor();
+        assert_eq!((engine.vt.history_size() + cursor.row, cursor.column), end);
+    }
 
     #[test]
     fn run_conversion_matches_scalar_cells_at_every_damage_boundary() {

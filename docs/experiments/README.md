@@ -1,5 +1,8 @@
 # Engine qualification
 
+The [clustered write investigation](clustered-writes/) repeats the 0.2.0 and
+0.2.1 latency comparison with two adapters and checks every wide cell.
+
 The [0.2.1 qualification](release-0.2.1/) compares Ryzen and hosted EPYC,
 traces the emoji and RGB regressions and separates adapter and engine gains.
 

@@ -8,18 +8,18 @@ The original four-engine runner is in `benches/standalone-vt` at that revision.
 * Applications own a single-threaded `Terminal`. Feed arbitrary byte fragments,
   consume replies in order, and borrow rows until the next mutation. Hosts own
   I/O, rendering, input, clipboard policy, sync deadlines and image decoding.
-* Framework integrations need the grid, damage, ordered observer callbacks,
-  cursor anchors and replay. A foreign grid adapter owns any representation
-  conversions. Borrow cells in place and keep all platform dependencies there.
+* Framework integrations use `integration::NativeEngine` for direct access
+  to the grid, damage, cursor anchors and replay. Feed each fragment once
+  and handle replies and grid changes through `integration::EngineObserver`.
+  Borrow rows until the next mutation.
 * Parsing and grid editing share one ordered dispatch stream. The fast paths
-  must preserve cursor and reply ordering, grapheme continuation across reads,
-  and synchronized frame boundaries. A semantic scanner also serves hosts
-  driving a separate grid. Keep parser internals private.
-* The reference delegates streaming syntax and DEC graphics to vte 0.15 and
-  optionally exposes Alacritty 0.26 cells. Both are migration targets. Keep
-  memchr for scans, smallvec and rustc-hash for compact storage and lookup,
-  unicode-width and unicode-segmentation for display semantics, base64 for
-  payloads and optional serde for host state.
+  must preserve cursor and reply ordering, grapheme continuation across reads
+  and synchronized frame boundaries.
+* The historical reference uses vte 0.15 and optionally exposes Alacritty
+  0.26 cells. Those dependencies stay in the reference build. The current
+  core uses memchr for scans, smallvec and rustc-hash for compact storage
+  and lookup, unicode-width and unicode-segmentation for display semantics,
+  base64 for payloads and optional serde for host state.
 
 ## Qualification
 
@@ -34,8 +34,10 @@ separate. Record compiler, machine, rotations and exclusions with measurements.
 The core has no emulator or VT parser dependencies. A private streaming
 decoder keeps the exact state for ESC, CSI, DCS, OSC, discarded strings and
 UTF-8 recovery. It shares parameters with SGR. The run scanner can resume
-immediately after a final byte. Use `integration::semantic::SemanticParser`
-with `advance_until_anchor` to observe a separate grid in stream order.
+immediately after a final byte. When the host needs an anchor, the decoder
+flushes pending grid changes and calls `EngineObserver::anchor` at that
+position in the stream. See the [0.2 migration guide](../README.md#upgrading-from-02)
+for the changes to host callbacks and replay.
 
 ### Optional capabilities
 

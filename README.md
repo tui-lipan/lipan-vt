@@ -11,7 +11,7 @@ Use Rust 1.96 or later. Add the crate to your Cargo manifest.
 
 ```toml
 [dependencies]
-lipan-vt = "0.2.1"
+lipan-vt = "0.3.0"
 ```
 
 A single terminal retains incomplete sequences between calls.
@@ -50,21 +50,30 @@ The default build has no optional features. `serde` enables serialization
 of the modifyOtherKeys mode. `image-placeholders` reserves Kitty's image
 placeholder for a graphics-aware host.
 
-## Integrating an engine
+## Host integration
 
-Use `Terminal` for direct emulation. Hosts that also support other engines
-can use [`integration::TerminalEngine`] to read borrowed rows and receive
-ordered events through [`integration::EngineObserver`]. The native
-implementation is [`integration::NativeEngine`].
+Use `Terminal` for direct emulation. Hosts that need shell integration or
+ordered grid notifications can feed bytes to [`integration::NativeEngine`]
+with an [`integration::EngineObserver`]. The parser dispatches events in
+stream order, including across reads that split an escape sequence.
 
-When upgrading from 0.1, replace `lipan_vt::engine` imports with
-`lipan_vt::integration` and `lipan_vt::replay` with
-`lipan_vt::integration::replay`. Remove the `alacritty` feature. The
-Alacritty adapter now lives in tui-lipan under its `terminal` feature.
-Replace `vte::Parser` lookahead with
-[`integration::semantic::SemanticParser`] and call
-[`integration::semantic::advance_until_anchor`] with the remaining bytes.
-Use [`integration::push_mapped_line_text`] for text with column ranges.
+### Upgrading from 0.2
+
+The `Terminal` API is unchanged. For low-level integrations:
+
+- Remove the `TerminalEngine` import and replace generic engine parameters
+  with `NativeEngine`. Its methods are now inherent. Use `Row<'_>` for rows
+  and `std::rc::Rc<str>` for link handles.
+- Replace `semantic::SemanticParser`, `scan_ahead` and `EngineStop` handling
+  with a single call to `NativeEngine::feed` per chunk. Drop `wants_anchor`
+  and return `None` from `take_anchor` when no action is pending. Receive
+  mouse mode replies through `respond` along with all other replies, and
+  remove `ordered_reply`.
+- Remove `compress_idle` calls. The grid compacts rows as they enter history.
+- Pass `&NativeEngine` to `replay::write_grid_repaint` and
+  `replay::write_cursor` and let Rust infer the writer type. Use
+  `replay_state()` and `replay_grapheme_modes()` directly without unwrapping.
+  Tab stops are borrowed. `write_keyboard_stack` now returns `io::Result<()>`.
 
 For local API documentation, run `cargo doc --all-features --no-deps --open`.
 

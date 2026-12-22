@@ -82,9 +82,6 @@ pub(super) trait Perform {
     fn put(&mut self, _byte: u8) {}
     fn unhook(&mut self) {}
     fn cancel_dcs(&mut self) {}
-    fn terminated(&self) -> bool {
-        false
-    }
 }
 
 #[derive(Default, PartialEq, Eq, Clone, Copy)]
@@ -138,20 +135,6 @@ impl Parser {
         for &b in input {
             self.step(out, b);
         }
-    }
-
-    pub(super) fn advance_until_terminated(
-        &mut self,
-        out: &mut impl Perform,
-        input: &[u8],
-    ) -> usize {
-        for (i, &b) in input.iter().enumerate() {
-            self.step(out, b);
-            if out.terminated() {
-                return i + 1;
-            }
-        }
-        input.len()
     }
 
     // Return to the run scanner as soon as the current control finishes.

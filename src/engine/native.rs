@@ -154,7 +154,6 @@ use crate::ModifyOtherKeys;
 use grid::Grid;
 pub use grid::snapshot::DecodedHistorySnapshot;
 use parser::BoundedParser;
-use semantic::{ProgramModes, SemanticPerform};
 
 mod control;
 mod dcs;
@@ -249,7 +248,8 @@ struct State {
     screen: Screen,
     other: Screen,
     flags: ModeFlags,
-    program: ProgramModes,
+    tracking: Option<u16>,
+    modify_other_keys: ModifyOtherKeys,
     top: usize,
     bottom: usize,
     origin: bool,
@@ -298,7 +298,8 @@ impl State {
             screen: Screen::new(config, config.scrollback),
             other: Screen::new(config, 0),
             flags,
-            program: ProgramModes::default(),
+            tracking: None,
+            modify_other_keys: ModifyOtherKeys::Off,
             top: 0,
             bottom: config.rows.into(),
             origin: false,
@@ -359,7 +360,9 @@ impl State {
     #[inline]
     fn modes(&self) -> ModeFlags {
         let mut flags = self.flags;
-        flags.set(self.program.flags(), true);
+        if let Some(flag) = self.tracking.and_then(control::tracking_flag) {
+            flags.set(flag, true);
+        }
         flags.0 |= u32::from(self.screen.keys & 31) << 12;
         flags
     }
@@ -404,13 +407,11 @@ impl<O: EngineObserver> Dispatch<'_, O> {
             self.observer.anchor(anchor, cursor);
         }
     }
-
-    fn semantic(&mut self) -> SemanticPerform<'_, O> {
-        SemanticPerform(self.observer, None, &mut self.state.program)
-    }
 }
 
-/// The built-in grid and streaming parser for hosts using [`TerminalEngine`].
+/// The native grid and streaming parser for hosts receiving ordered events.
+/// Absolute lines start at the oldest retained row. The first live row is
+/// [`Self::history_size`].
 /// Use [`crate::Terminal`] for a single screen with a reply callback.
 pub struct NativeEngine {
     parser: BoundedParser,
@@ -639,10 +640,9 @@ impl super::super::replay::HistoryReplaySource for PrimaryHistoryView<'_> {
     }
 }
 
-impl TerminalEngine for NativeEngine {
-    type Link = Rc<str>;
-    type Row<'a> = Row<'a>;
-    fn new(config: EngineConfig) -> Self {
+impl NativeEngine {
+    /// Create a terminal with an empty primary screen.
+    pub fn new(config: EngineConfig) -> Self {
         Self {
             parser: BoundedParser::default(),
             state: State::new(config, false),
@@ -653,7 +653,9 @@ impl TerminalEngine for NativeEngine {
             painted_cursor_style: config.default_cursor_style,
         }
     }
-    fn reset(&mut self) {
+
+    /// Back to a freshly constructed state with the same size and configuration.
+    pub fn reset(&mut self) {
         let geometry = self.state.geometry;
         let default = self.state.default_grapheme_clustering;
         let history_clear_epoch = self.state.history_clear_epoch.wrapping_add(1);
@@ -663,29 +665,25 @@ impl TerminalEngine for NativeEngine {
         self.state.damage.mark_full();
         self.state.history_clear_epoch = history_clear_epoch;
     }
-    fn set_default_cursor_style(&mut self, style: EngineCursorStyle) -> bool {
+
+    /// Change the cursor used while the child has not set one. Returns whether anything changed.
+    pub fn set_default_cursor_style(&mut self, style: EngineCursorStyle) -> bool {
         std::mem::replace(&mut self.state.config.default_cursor_style, style) != style
     }
-    fn set_palette(&mut self, palette: &Palette) {
+
+    /// Colors reported for `OSC 4/10/11 ; ?` queries.
+    pub fn set_palette(&mut self, palette: &Palette) {
         self.state.palette = *palette;
     }
-    fn set_report_geometry(&mut self, rows: u16, cols: u16, cell: TerminalCellSize) {
+
+    /// Size reported for `CSI 14 t` / `CSI 18 t`.
+    pub fn set_report_geometry(&mut self, rows: u16, cols: u16, cell: TerminalCellSize) {
         self.state.geometry = (rows, cols, cell);
     }
-    fn scan_ahead<O: EngineObserver>(
-        &mut self,
-        _: &[u8],
-        _: &mut O,
-    ) -> Vec<(usize, super::EngineStop<O::Anchor>)> {
-        Vec::new()
-    }
-    fn anchor<O: EngineObserver>(&mut self, anchor: O::Anchor, observer: &mut O) -> GridStep {
-        let cursor = (anchor.kind() == AnchorKind::Cursor).then(|| self.state.anchor());
-        observer.anchor(anchor, cursor);
-        GridStep::default()
-    }
+
+    /// Parse `bytes`, notifying `observer` in stream order.
     #[inline]
-    fn feed<O: EngineObserver>(&mut self, mut bytes: &[u8], observer: &mut O) -> GridStep {
+    pub fn feed<O: EngineObserver>(&mut self, mut bytes: &[u8], observer: &mut O) -> GridStep {
         // A short text read needs no escape dispatcher or ASCII staging
         // buffer. Report its grid step exactly as Dispatch::flush would.
         let ground = self.in_ground();
@@ -757,11 +755,15 @@ impl TerminalEngine for NativeEngine {
         observer.grid_step(step);
         step
     }
+
+    /// Inside a synchronized update (`DECSET 2026`) whose output is held back.
     #[inline]
-    fn sync_pending(&self) -> bool {
+    pub fn sync_pending(&self) -> bool {
         self.state.sync
     }
-    fn commit_sync<O: EngineObserver>(&mut self, observer: &mut O) -> GridStep {
+
+    /// Apply what a synchronized update holds back, ending it.
+    pub fn commit_sync<O: EngineObserver>(&mut self, observer: &mut O) -> GridStep {
         let mut d = Dispatch {
             state: &mut self.state,
             observer,
@@ -776,7 +778,9 @@ impl TerminalEngine for NativeEngine {
         d.flush();
         d.total
     }
-    fn resume_sync<O: EngineObserver>(&mut self, observer: &mut O) -> GridStep {
+
+    /// Reopen the synchronized update [`Self::commit_sync`] ended.
+    pub fn resume_sync<O: EngineObserver>(&mut self, observer: &mut O) -> GridStep {
         if !self.parser.stash.is_empty() {
             // Keep byte order: the decoder sees the cut sequence before held bytes.
             // An incomplete sequence dispatches nothing.
@@ -794,7 +798,9 @@ impl TerminalEngine for NativeEngine {
         self.state.sync = true;
         GridStep::default()
     }
-    fn take_damage(&mut self) -> TerminalDamage {
+
+    /// Viewport rows changed since the last call.
+    pub fn take_damage(&mut self) -> TerminalDamage {
         let current = self
             .state
             .flags
@@ -839,7 +845,9 @@ impl TerminalEngine for NativeEngine {
         }
         self.state.damage.take()
     }
-    fn resize(&mut self, request: ResizeRequest<'_>) -> ResizeOutcome {
+
+    /// Resize both grids and follow any tracked points through reflow.
+    pub fn resize(&mut self, request: ResizeRequest<'_>) -> ResizeOutcome {
         let s = &mut self.state;
         s.width_recovery = None;
         let (primary, alt) = if s.alt() {
@@ -869,59 +877,81 @@ impl TerminalEngine for NativeEngine {
         s.damage.mark_full();
         out
     }
+
+    /// Number of live screen rows.
     #[inline]
-    fn screen_lines(&self) -> usize {
+    pub fn screen_lines(&self) -> usize {
         self.state.screen.grid.rows
     }
+
+    /// Number of columns per row.
     #[inline]
-    fn columns(&self) -> usize {
+    pub fn columns(&self) -> usize {
         self.state.screen.grid.cols
     }
+
+    /// History lines retained above the live screen of the active screen.
     #[inline]
-    fn history_size(&self) -> usize {
+    pub fn history_size(&self) -> usize {
         self.state.screen.grid.history_size()
     }
+
+    /// How far the viewport is scrolled into history.
     #[inline]
-    fn display_offset(&self) -> usize {
+    pub fn display_offset(&self) -> usize {
         self.state.screen.grid.offset
     }
-    fn scroll_display_to(&mut self, offset: usize) {
+
+    /// Scroll the viewport to `offset` (clamped to the history).
+    pub fn scroll_display_to(&mut self, offset: usize) {
         self.state.screen.grid.offset = offset.min(self.history_size());
     }
+
     #[inline]
-    fn modes(&self) -> ModeFlags {
+    pub fn modes(&self) -> ModeFlags {
         self.state.modes()
     }
-    fn replay_grapheme_modes(&self) -> Option<(bool, bool)> {
-        Some((
+
+    /// Reset and active DEC 2027 grapheme clustering modes.
+    pub fn replay_grapheme_modes(&self) -> (bool, bool) {
+        (
             self.state.default_grapheme_clustering,
             self.state.grapheme_clustering,
-        ))
+        )
     }
-    fn modify_other_keys(&self) -> ModifyOtherKeys {
-        self.state.program.modify_other_keys()
+
+    /// The `modifyOtherKeys` level the program set.
+    pub fn modify_other_keys(&self) -> ModifyOtherKeys {
+        self.state.modify_other_keys
     }
+
+    /// Changes whenever any mode does, including those [`ModeFlags`] leaves out.
     #[inline]
-    fn mode_fingerprint(&self) -> u64 {
+    pub fn mode_fingerprint(&self) -> u64 {
         let s = &self.state;
         u64::from(s.modes().0)
-            | (s.program.fingerprint() << 32)
+            | (u64::from(s.tracking.unwrap_or(0)) << 32)
+            | ((s.modify_other_keys as u64) << 42)
             | (u64::from(s.grapheme_clustering) << 59)
             | (u64::from(s.insert) << 60)
             | (u64::from(s.newline) << 61)
             | (u64::from(s.origin) << 62)
             | (u64::from(s.alternate_scroll) << 63)
     }
+
+    /// Where the next character goes.
     #[inline]
-    fn cursor(&self) -> GridPoint {
+    pub fn cursor(&self) -> GridPoint {
         let g = &self.state.screen.grid;
         GridPoint {
             line: g.y as i32,
             column: g.x,
         }
     }
+
+    /// Where the cursor is drawn: like [`Self::cursor`], but on the glyph cell of a wide character.
     #[inline]
-    fn display_cursor(&self) -> GridPoint {
+    pub fn display_cursor(&self) -> GridPoint {
         let g = &self.state.screen.grid;
         let mut p = self.cursor();
         if g.cursor_on_spacer() {
@@ -929,39 +959,40 @@ impl TerminalEngine for NativeEngine {
         }
         p
     }
+
     #[inline]
-    fn cursor_style(&self) -> EngineCursorStyle {
+    pub fn cursor_style(&self) -> EngineCursorStyle {
         self.state.effective_cursor_style()
     }
-    fn cursor_color(&self) -> Option<(u8, u8, u8)> {
+
+    /// `OSC 12` cursor color.
+    pub fn cursor_color(&self) -> Option<(u8, u8, u8)> {
         self.state.cursor_color
     }
-    fn cursor_template(&self) -> CursorTemplate<Self::Link> {
+
+    pub fn cursor_template(&self) -> CursorTemplate<Rc<str>> {
         self.state.screen.pen.cursor_pen()
     }
 
-    fn write_keyboard_stack(&self, writer: &mut impl std::io::Write) -> std::io::Result<bool> {
-        self.write_key_stack(writer)?;
-        Ok(true)
-    }
-
-    fn alt_keeps_saved(&self) -> bool {
+    /// Mode 47 or 1047 entered the alternate screen without DECSC, so the
+    /// primary saved cursor can differ from the primary cursor.
+    pub fn alt_keeps_saved(&self) -> bool {
         self.state.alt() && !self.state.alt_saved_primary
     }
 
-    fn insert_mode(&self) -> bool {
+    pub fn insert_mode(&self) -> bool {
         self.state.insert
     }
 
-    fn newline_mode(&self) -> bool {
+    pub fn newline_mode(&self) -> bool {
         self.state.newline
     }
 
-    fn pending_wrap(&self) -> bool {
+    pub fn pending_wrap(&self) -> bool {
         self.state.screen.grid.pending_wrap
     }
 
-    fn charsets(&self) -> Charsets {
+    pub fn charsets(&self) -> Charsets {
         let screen = &self.state.screen;
         Charsets {
             graphics: screen.charsets,
@@ -969,7 +1000,7 @@ impl TerminalEngine for NativeEngine {
         }
     }
 
-    fn saved_cursor(&self) -> Option<ReplayPosition<Self::Link>> {
+    pub fn saved_cursor(&self) -> Option<ReplayPosition<Rc<str>>> {
         let saved = &self.state.screen.saved;
         (saved.cols != 0).then(|| ReplayPosition {
             point: GridPoint {
@@ -985,36 +1016,48 @@ impl TerminalEngine for NativeEngine {
         })
     }
 
-    fn replay_state(&self) -> Option<ReplayState> {
+    /// Return the active grid margins, origin mode and tab stops.
+    pub fn replay_state(&self) -> ReplayState<'_> {
         let s = &self.state;
-        Some(ReplayState {
+        ReplayState {
             origin: s.origin,
             margins: s.top..s.bottom,
-            tabs: s.tabs.clone(),
-        })
+            tabs: &s.tabs,
+        }
     }
 
-    fn title(&self) -> Option<String> {
+    /// `OSC 0/2` title, `None` when unset or reset.
+    pub fn title(&self) -> Option<String> {
         self.state.title.clone()
     }
-    fn bell_count(&self) -> u64 {
+
+    pub fn bell_count(&self) -> u64 {
         self.state.bells
     }
+
+    /// Pending `OSC 52` stores.
     #[inline]
-    fn clipboard_event_count(&self) -> usize {
+    pub fn clipboard_event_count(&self) -> usize {
         self.state.clipboard.events.len()
     }
-    fn drain_clipboard_events(&mut self) -> Vec<TerminalClipboardEvent> {
+
+    pub fn drain_clipboard_events(&mut self) -> Vec<TerminalClipboardEvent> {
         std::mem::take(&mut self.state.clipboard).events
     }
-    fn row(&self, i: usize) -> Self::Row<'_> {
+
+    /// A row of the active screen, by absolute line (`< history_size() + screen_lines()`).
+    pub fn row(&self, i: usize) -> Row<'_> {
         let grid = &self.state.screen.grid;
         Row {
             cells: grid.row(i),
             wrapped: grid.wrapped(i),
         }
     }
-    fn visit_snapshot_runs<'a>(
+
+    /// Visit the text and pen of each run, including trailing blanks, and
+    /// return the soft wrap flag. Decline without visiting if the snapshot
+    /// needs cell layout, hyperlinks or underline decorations.
+    pub fn visit_snapshot_runs<'a>(
         &'a self,
         absolute: usize,
         cols: u16,
@@ -1027,15 +1070,25 @@ impl TerminalEngine for NativeEngine {
             .grid
             .visit_snapshot_runs(absolute, cols, scratch, cache, visit)
     }
-    fn push_line_text<'a>(&'a self, i: usize, out: &mut String, cache: &mut TextCache<'a>) {
+
+    /// Append the physical line for text export and search.
+    pub fn push_line_text<'a>(&'a self, i: usize, out: &mut String, cache: &mut TextCache<'a>) {
         if !self.state.screen.grid.push_saved_text(i, out, false, cache) {
             push_plain_line_text(&self.row(i), out);
         }
     }
-    fn visit_packed_row(&self, absolute: usize, visit: impl FnMut(&str, usize)) -> bool {
+
+    /// Visit each glyph and its stored width on a hard-ended row of
+    /// packed graphemes. Decline without visiting on all other rows.
+    pub fn visit_packed_row(&self, absolute: usize, visit: impl FnMut(&str, usize)) -> bool {
         self.state.screen.grid.visit_packed_row(absolute, visit)
     }
-    fn push_scalar_row<'a>(
+
+    /// Append an entire row when the same text serves both search and
+    /// display selection. Return its scalar layout and soft wrap flag.
+    /// Each scalar occupies a column, with NUL marking a wide continuation.
+    /// A declined row leaves the output untouched.
+    pub fn push_scalar_row<'a>(
         &'a self,
         i: usize,
         out: &mut String,
@@ -1043,10 +1096,17 @@ impl TerminalEngine for NativeEngine {
     ) -> Option<(&'a str, bool)> {
         self.state.screen.grid.push_scalar_row(i, out, cache)
     }
-    fn replay_patch(&self, i: usize) -> Option<ReplayPatch<'_>> {
+
+    /// Styled, hard-ended history rows sharing one immutable base during
+    /// replay. Edits replace individual scalars without changing style.
+    pub fn replay_patch(&self, i: usize) -> Option<ReplayPatch<'_>> {
         self.state.screen.grid.replay_patch(i)
     }
-    fn plain_replay_row<'a>(
+
+    /// Fill an empty buffer with a hard-ended history row ready for VT
+    /// replay. Start and end with default SGR and no open hyperlink.
+    /// Update the clustering mode only on success. Other rows need cells.
+    pub fn plain_replay_row<'a>(
         &'a self,
         i: usize,
         out: &mut String,
@@ -1061,17 +1121,23 @@ impl TerminalEngine for NativeEngine {
             // HT carries positioning semantics and the decoder can print DEL.
             && memchr::memchr2(b'\t', 0x7f, out.as_bytes()).is_none()
     }
-    fn row_wrapped(&self, i: usize) -> bool {
+
+    /// Whether that row soft-wraps into the next, without reading its cells.
+    pub fn row_wrapped(&self, i: usize) -> bool {
         self.state.screen.grid.wrapped(i)
     }
-    fn with_replay_screen<R>(&mut self, primary: bool, read: impl FnOnce(&Self) -> R) -> R {
+
+    /// Read the grid that should be painted before the continuation bytes.
+    pub fn with_replay_screen<R>(&mut self, primary: bool, read: impl FnOnce(&Self) -> R) -> R {
         if primary && self.state.alt() {
             self.with_primary_screen(read)
         } else {
             self.before_provisional_glyph(read)
         }
     }
-    fn with_primary_screen<R>(&mut self, read: impl FnOnce(&Self) -> R) -> R {
+
+    /// Run `read` with the primary screen readable as the active one, then put things back.
+    pub fn with_primary_screen<R>(&mut self, read: impl FnOnce(&Self) -> R) -> R {
         let alt = self.state.alt();
         if alt {
             self.state.swap();

@@ -496,7 +496,7 @@ impl BoundedParser {
         }
         // Keep the decoder's cancellation and malformed-input behavior.
         let mut prefix = std::mem::take(&mut self.stash);
-        self.vt.advance_until_terminated(d, &prefix[..old]);
+        self.vt.advance(d, &prefix[..old]);
         prefix.clear();
         self.stash = prefix;
         bytes
@@ -530,8 +530,7 @@ impl BoundedParser {
             &bytes[len - old..]
         } else {
             // Hand the original bytes to the decoder in order, as before stashing.
-            let read = self.vt.advance_until_terminated(d, &joined[..old]);
-            debug_assert_eq!(read, old);
+            self.vt.advance(d, &joined[..old]);
             bytes
         };
         joined.clear();

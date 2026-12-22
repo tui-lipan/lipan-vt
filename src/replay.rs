@@ -1,11 +1,12 @@
-//! Replay streams: terminal state written back out as VT bytes, for any engine.
+//! Write terminal state as VT bytes.
 
 use std::io::{self, Write};
+use std::rc::Rc;
 use unicode_width::UnicodeWidthChar;
 
 use super::engine::{
     CellAttrs, CellColor, CellRead, Charsets, CursorTemplate, LinkRead, ModeFlags, NamedColor,
-    RowRead, TerminalEngine,
+    NativeEngine, RowRead,
 };
 
 /// Write the active screen of `engine` as a repaint: text, styles and hyperlinks.
@@ -16,8 +17,8 @@ use super::engine::{
 ///
 /// RIS already blanks the primary grid. Avoid ED 2 there because Alacritty
 /// would scroll the cleared viewport into history, adding a phantom row.
-pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
-    engine: &E,
+pub fn write_grid_repaint<W: Write>(
+    engine: &NativeEngine,
     writer: &mut W,
     include_scrollback: bool,
     mut before_line: impl FnMut(&mut W, usize, bool) -> io::Result<()>,
@@ -28,12 +29,12 @@ pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
     writer.write_all(b"\x1b[0m\x1b[H")?;
     if include_scrollback || !engine.modes().contains(ModeFlags::ALT_SCREEN) {
         // Tab stops belong to the terminal, including viewport-only replay.
-        write_tabs(engine, writer)?;
+        write_tabs_slice(engine.replay_state().tabs, writer)?;
     } else {
         // Switching screens can copy the primary pen. SGR 0 does not close OSC 8.
-        write_replay_hyperlink::<_, E::Link>(writer, None)?;
+        write_replay_hyperlink::<_, Rc<str>>(writer, None)?;
         // The receiving engine may fill the alternate grid with the primary
-        // cursor's background on DECSET 1049, whichever engine exported it.
+        // cursor's background on DECSET 1049.
         // Clear it after SGR 0 so omitted blanks keep the default background,
         // including cells added by a resize or retained from mode 47.
         // DECSET 1049 copies the primary cursor's designations and shift.
@@ -41,7 +42,7 @@ pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
         writer.write_all(b"\x1b[2J")?;
     }
     let mut style = ReplayStyle::default();
-    let mut hyperlink: Option<E::Link> = None;
+    let mut hyperlink: Option<Rc<str>> = None;
     let mut pending_wrap = false;
     let mut pending_padding = false;
     let mut finish_cluster = false;
@@ -49,7 +50,7 @@ pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
     let mut tab_on_padding = false;
     // The receiver may reset DEC 2027 to a different value. Establish it
     // explicitly before the first glyph whose width could depend on it.
-    let modes = engine.replay_grapheme_modes();
+    let (reset, active) = engine.replay_grapheme_modes();
     let mut clustered = None;
 
     let mut template = StyledLine::default();
@@ -94,7 +95,7 @@ pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
         pending_padding = false;
         // Columns to print again after the row to recreate its wrap flag.
         let mut rewrap = 0;
-        if wrapline && modes.is_some() {
+        if wrapline {
             if absolute + 1 == end && engine.screen_lines() >= 3 {
                 // Below a scrolling region, wrapping on the last row
                 // returns to that same row. Printing the last cell detaches
@@ -176,7 +177,7 @@ pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
                 tab_on_padding = cell.ch() == '\t';
                 continue;
             }
-            if modes.is_some() && check_clustering(cell, cells[..col].last(), clustered) {
+            if check_clustering(cell, cells[..col].last(), clustered) {
                 let needed = needs_clustering(cell);
                 if Some(needed) != clustered {
                     write_dec_mode(writer, 2027, needed)?;
@@ -236,17 +237,15 @@ pub fn write_grid_repaint<E: TerminalEngine, W: Write>(
         }
     }
     if hyperlink.is_some() {
-        write_replay_hyperlink::<_, E::Link>(writer, None)?;
+        write_replay_hyperlink::<_, Rc<str>>(writer, None)?;
     }
-    if let Some((reset, active)) = modes {
-        let restore = match clustered {
-            Some(last) => active != last,
-            // Default ASCII replay stays byte-identical across engines.
-            None => reset || active,
-        };
-        if restore {
-            write_dec_mode(writer, 2027, active)?;
-        }
+    let restore = match clustered {
+        Some(last) => active != last,
+        // Default ASCII replay needs no extra mode sequences.
+        None => reset || active,
+    };
+    if restore {
+        write_dec_mode(writer, 2027, active)?;
     }
     if style.attrs.contains(CellAttrs::PROTECTED) {
         write_protection(writer, false)?;
@@ -435,13 +434,6 @@ pub(super) fn write_history_repaint<S: HistoryReplaySource, W: Write>(
     Ok(())
 }
 
-fn write_tabs<E: TerminalEngine, W: Write>(engine: &E, writer: &mut W) -> io::Result<()> {
-    let Some(state) = engine.replay_state() else {
-        return Ok(());
-    };
-    write_tabs_slice(&state.tabs, writer)
-}
-
 fn write_tabs_slice<W: Write>(tabs: &[bool], writer: &mut W) -> io::Result<()> {
     if !tabs
         .iter()
@@ -516,8 +508,8 @@ impl Charsets {
 
 /// Install DECSC first. A later CUP or DECOM resets the live pending wrap,
 /// so restoring the actual printing position is the last cursor operation.
-pub fn write_cursor<E: TerminalEngine, W: Write>(
-    engine: &E,
+pub fn write_cursor<W: Write>(
+    engine: &NativeEngine,
     writer: &mut W,
     rows: u16,
     cols: u16,
@@ -525,14 +517,13 @@ pub fn write_cursor<E: TerminalEngine, W: Write>(
 ) -> io::Result<()> {
     let state = engine.replay_state();
     let history = engine.history_size();
-    let modes = engine.replay_grapheme_modes();
-    let tabs = state.as_ref().map(|s| s.tabs.as_slice());
+    let (_, active) = engine.replay_grapheme_modes();
     let mut origin = None;
     let place = |writer: &mut W,
                  point: super::engine::GridPoint,
                  pending: bool,
                  origin: Option<usize>,
-                 pen: &CursorTemplate<E::Link>| {
+                 pen: &CursorTemplate<Rc<str>>| {
         let y = (point.line.max(0) as usize).min(rows as usize - 1);
         let x = point.column.min(cols as usize - 1);
         let top = origin.unwrap_or(0);
@@ -545,8 +536,8 @@ pub fn write_cursor<E: TerminalEngine, W: Write>(
                 line.cells(),
                 row,
                 x,
-                modes,
-                tabs,
+                active,
+                state.tabs,
                 false,
                 false,
                 line.wrapped(),
@@ -560,8 +551,8 @@ pub fn write_cursor<E: TerminalEngine, W: Write>(
                     line.cells(),
                     row,
                     x,
-                    modes,
-                    tabs,
+                    active,
+                    state.tabs,
                     true,
                     prev_leading,
                     line.wrapped(),
@@ -570,7 +561,7 @@ pub fn write_cursor<E: TerminalEngine, W: Write>(
         }
         if !placed {
             write!(writer, "\x1b[{row};{}H", x + 1)?;
-            if pending && modes.is_some() {
+            if pending {
                 // A tab or wrap spacer can leave no safe glyph to redraw.
                 // Keep CUP for receivers that ignore DECRSPS. Sflag bit 3
                 // restores the deferred advance, bit 0 preserves DECOM.
@@ -594,23 +585,30 @@ pub fn write_cursor<E: TerminalEngine, W: Write>(
             write_protection(writer, false)?;
         }
         saved.charsets.reset(writer)?;
-    }
-    if engine.alt_keeps_saved() && engine.saved_cursor().is_none() {
+    } else if engine.alt_keeps_saved() {
         // The compatibility 1049 after mode 47 saved a copy of the
         // primary cursor. An untouched alternate DECRC must go home.
         writer.write_all(b"\x1b[H\x1b7")?;
     }
     // Avoid restricting or shifting the alternate grid during its repaint.
-    let active_modes = state.as_ref().filter(|_| visible);
-    if let Some(s) = active_modes {
-        if s.margins != (0..rows as usize) {
-            write!(writer, "\x1b[{};{}r", s.margins.start + 1, s.margins.end)?;
+    if visible {
+        if state.margins != (0..rows as usize) {
+            write!(
+                writer,
+                "\x1b[{};{}r",
+                state.margins.start + 1,
+                state.margins.end
+            )?;
         }
         // DECRC can leave a cursor outside the current margins. In
         // that case DECOM would clamp CUP onto a different row.
-        if s.origin && s.margins.contains(&(engine.cursor().line.max(0) as usize)) {
+        if state.origin
+            && state
+                .margins
+                .contains(&(engine.cursor().line.max(0) as usize))
+        {
             write_dec_mode(writer, 6, true)?;
-            origin = Some(s.margins.start);
+            origin = Some(state.margins.start);
         }
     }
     place(
@@ -632,14 +630,7 @@ pub fn write_cursor<E: TerminalEngine, W: Write>(
     Ok(())
 }
 
-fn has_tab_stop(tabs: Option<&[bool]>, col: usize) -> bool {
-    tabs.map_or_else(
-        || col.is_multiple_of(8),
-        |stops| stops.get(col).copied().unwrap_or(false),
-    )
-}
-
-fn prev_row_has_leading_spacer<E: TerminalEngine>(engine: &E, history: usize, y: usize) -> bool {
+fn prev_row_has_leading_spacer(engine: &NativeEngine, history: usize, y: usize) -> bool {
     (history + y).checked_sub(1).is_some_and(|prev| {
         engine
             .row(prev)
@@ -658,8 +649,8 @@ fn write_pending<W: Write>(
     cells: &[impl CellRead],
     row: usize,
     x: usize,
-    modes: Option<(bool, bool)>,
-    tabs: Option<&[bool]>,
+    active: bool,
+    tabs: &[bool],
     allow_complex: bool,
     prev_leading_spacer: bool,
     wrapped: bool,
@@ -680,7 +671,7 @@ fn write_pending<W: Write>(
         return Ok(false);
     }
     // Redrawing this indicator would join it to the previous one.
-    if modes.is_some() && wide_indicator(cell) && follows_indicator(cells, start) {
+    if wide_indicator(cell) && follows_indicator(cells, start) {
         return Ok(false);
     }
     let width_mismatch = (cell.ch().width() == Some(2)) != (start != last);
@@ -697,7 +688,8 @@ fn write_pending<W: Write>(
     if start == 0 && widened_narrow_base && prev_leading_spacer {
         return Ok(false);
     }
-    let temp_stop = x > 0 && x < last && !has_tab_stop(tabs, x);
+    let has_tab_stop = |col| tabs.get(col).copied().unwrap_or(false);
+    let temp_stop = x > 0 && x < last && !has_tab_stop(x);
     if temp_stop {
         write!(writer, "\x1b[{row};{}H\x1bH", x + 1)?;
     }
@@ -705,7 +697,7 @@ fn write_pending<W: Write>(
     ReplayStyle::of_cell(cell).transition(ReplayStyle::default(), writer)?;
     write_replay_hyperlink(writer, cell.hyperlink().as_ref())?;
     let clustered = needs_clustering(cell);
-    let change = modes.is_some_and(|(_, active)| active != clustered);
+    let change = active != clustered;
     if change {
         write_dec_mode(writer, 2027, clustered)?;
     }
@@ -731,7 +723,7 @@ fn write_pending<W: Write>(
         write_dec_mode(writer, 2027, !clustered)?;
     }
     if x < last {
-        let steps = (x + 1..last).filter(|&col| has_tab_stop(tabs, col)).count() + 1;
+        let steps = (x + 1..last).filter(|&col| has_tab_stop(col)).count() + 1;
         write!(writer, "\x1b[{steps}Z")?;
         if temp_stop {
             writer.write_all(b"\x1b[0g")?;

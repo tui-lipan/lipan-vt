@@ -716,7 +716,7 @@ impl DecodedHistorySnapshot {
     fn decode_tlvh(cur: &mut Cursor<'_>) -> io::Result<Self> {
         use super::super::super::{
             AnchorKind, CursorAnchor, EngineAnchor, EngineConfig, EngineCursorShape,
-            EngineCursorStyle, EngineObserver, GridStep, ModeFlags, TerminalEngine,
+            EngineCursorStyle, EngineObserver, GridStep, ModeFlags,
         };
         use super::super::NativeEngine;
 
@@ -735,10 +735,7 @@ impl DecodedHistorySnapshot {
             fn xtversion_query(&mut self) {}
             fn pointer_reset(&mut self) {}
             fn alternate_screen(&mut self, _: bool) {}
-            fn ordered_reply(&mut self, _: Vec<u8>) {}
-            fn wants_anchor(&self) -> bool {
-                false
-            }
+
             fn take_anchor(&mut self) -> Option<Self::Anchor> {
                 None
             }

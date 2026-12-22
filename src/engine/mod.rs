@@ -2,7 +2,6 @@
 pub use crate::damage::DamageAccumulator;
 pub use crate::palette::{Palette, query_color};
 use crate::{TerminalCellSize, TerminalClipboardEvent, TerminalDamage};
-pub mod semantic;
 mod stream;
 mod text;
 pub use text::*;
@@ -27,11 +26,7 @@ pub struct EngineConfig {
     pub default_cursor_style: EngineCursorStyle,
 }
 
-/// Named terminal colors as a cell stores them.
-///
-/// The `Dim*`, `BrightForeground`, `DimForeground` and `Cursor` slots exist because Alacritty can
-/// store them; tui-lipan maps them like Alacritty does (see `map_named_color`). Discriminants
-/// follow Alacritty's so converting a cell color compiles down to a copy on the hot path.
+/// Named terminal colors, numbered consistently with stored history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NamedColor {
     Black = 0,
@@ -101,7 +96,7 @@ impl CellColor {
     pub const BACKGROUND: Self = Self::Named(NamedColor::Background);
 }
 
-/// Per-cell attributes. Bit values are private to this module; engines convert.
+/// Per-cell attributes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CellAttrs(u16);
 
@@ -110,8 +105,7 @@ impl CellAttrs {
     pub const BOLD: Self = Self(1 << 1);
     pub const ITALIC: Self = Self(1 << 2);
     pub const UNDERLINE: Self = Self(1 << 3);
-    /// Reserved: Alacritty keeps the row's soft-wrap flag on its last cell. Use
-    /// [`RowRead::wrapped`] instead.
+    /// Reserved for older cell layouts. See [`RowRead::wrapped`] for the wrap flag.
     const WRAPLINE: Self = Self(1 << 4);
     /// First cell of a double-width glyph.
     pub const WIDE_CHAR: Self = Self(1 << 5);
@@ -274,10 +268,10 @@ pub struct CursorTemplate<L> {
 }
 
 /// VT state needed to resume editing after the last row is repainted.
-pub struct ReplayState {
+pub struct ReplayState<'a> {
     pub origin: bool,
     pub margins: std::ops::Range<usize>,
-    pub tabs: Vec<bool>,
+    pub tabs: &'a [bool],
 }
 
 /// DEC Special Graphics designation per G set and the current GL locking shift.
@@ -381,15 +375,6 @@ pub struct CursorAnchor {
     pub alt_screen: bool,
 }
 
-/// Work to perform at a byte boundary identified during scan-ahead.
-pub enum EngineStop<A> {
-    Observe(A),
-    /// libghostty has no saved cursor accessor. Read it when it is saved.
-    SaveCursor {
-        alternate: bool,
-    },
-}
-
 /// What the observer wants done at an anchor; opaque to the engine apart from its kind.
 pub trait EngineAnchor {
     fn kind(&self) -> AnchorKind;
@@ -411,11 +396,7 @@ pub trait EngineObserver {
     fn pointer_reset(&mut self);
     /// `DECSET`/`DECRST` 47, 1047 or 1049.
     fn alternate_screen(&mut self, active: bool);
-    /// A reply the shared parser makes, to go out after the bytes before its request.
-    fn ordered_reply(&mut self, reply: Vec<u8>);
-    /// Whether the notifications so far need an anchor before parsing continues.
-    fn wants_anchor(&self) -> bool;
-    /// Take the anchor [`Self::wants_anchor`] asked for.
+    /// Take any pending anchor before parsing continues.
     fn take_anchor(&mut self) -> Option<Self::Anchor>;
     /// Run `anchor` where it landed in the stream; `cursor` is set for [`AnchorKind::Cursor`].
     fn anchor(&mut self, anchor: Self::Anchor, cursor: Option<CursorAnchor>);
@@ -455,175 +436,6 @@ pub struct ResizeOutcome {
     pub relocated: Option<Vec<Option<(usize, u16)>>>,
 }
 
-/// The VT emulator behind a terminal screen.
-///
-/// Absolute lines count from the oldest retained history line (`0`) of the active screen; the
-/// live screen starts at [`Self::history_size`].
-pub trait TerminalEngine: Sized {
-    type Link: LinkRead;
-    type Row<'a>: RowRead<Cell: CellRead<Link = Self::Link>>
-    where
-        Self: 'a;
-
-    fn new(config: EngineConfig) -> Self;
-    /// Back to a freshly constructed state with the same size and configuration.
-    fn reset(&mut self);
-    /// Change the cursor used while the child has not set one. Returns whether anything changed.
-    fn set_default_cursor_style(&mut self, style: EngineCursorStyle) -> bool;
-    /// Colors reported for `OSC 4/10/11 ; ?` queries.
-    fn set_palette(&mut self, palette: &Palette);
-    /// Size reported for `CSI 14 t` / `CSI 18 t`.
-    fn set_report_geometry(&mut self, rows: u16, cols: u16, cell: TerminalCellSize);
-
-    /// Report the sequences in raw PTY `bytes` that this engine cannot report in-band, before any
-    /// of them is fed. Returns each anchor with the offset in `bytes` it belongs after; the screen
-    /// feeds up to it, possibly in pieces, then calls [`Self::anchor`]. Engines with native
-    /// callbacks report everything from [`Self::feed`] and return nothing here.
-    fn scan_ahead<O: EngineObserver>(
-        &mut self,
-        bytes: &[u8],
-        observer: &mut O,
-    ) -> Vec<(usize, EngineStop<O::Anchor>)>;
-    /// Run an anchor [`Self::scan_ahead`] returned, with the bytes before it fed.
-    fn anchor<O: EngineObserver>(&mut self, anchor: O::Anchor, observer: &mut O) -> GridStep;
-    /// Parse `bytes`, notifying `observer` in stream order.
-    fn feed<O: EngineObserver>(&mut self, bytes: &[u8], observer: &mut O) -> GridStep;
-    /// Inside a synchronized update (`DECSET 2026`) whose output is held back.
-    fn sync_pending(&self) -> bool;
-    /// Apply what a synchronized update holds back, ending it.
-    fn commit_sync<O: EngineObserver>(&mut self, observer: &mut O) -> GridStep;
-    /// Reopen the synchronized update [`Self::commit_sync`] ended.
-    fn resume_sync<O: EngineObserver>(&mut self, observer: &mut O) -> GridStep;
-    /// Viewport rows changed since the last call.
-    fn take_damage(&mut self) -> TerminalDamage;
-
-    fn resize(&mut self, request: ResizeRequest<'_>) -> ResizeOutcome;
-    fn screen_lines(&self) -> usize;
-    fn columns(&self) -> usize;
-    /// History lines retained above the live screen of the active screen.
-    fn history_size(&self) -> usize;
-    /// How far the viewport is scrolled into history.
-    fn display_offset(&self) -> usize;
-    /// Scroll the viewport to `offset` (clamped to the history).
-    fn scroll_display_to(&mut self, offset: usize);
-
-    fn modes(&self) -> ModeFlags;
-    /// Reset and active DEC 2027 values for engines that can replay mixed
-    /// scalar and clustered cells. Other engines retain their own width policy.
-    fn replay_grapheme_modes(&self) -> Option<(bool, bool)> {
-        None
-    }
-    /// The `modifyOtherKeys` level the program set.
-    fn modify_other_keys(&self) -> crate::ModifyOtherKeys;
-    /// Changes whenever any mode does, including those [`ModeFlags`] leaves out.
-    fn mode_fingerprint(&self) -> u64;
-    /// Where the next character goes.
-    fn cursor(&self) -> GridPoint;
-    /// Where the cursor is drawn: like [`Self::cursor`], but on the glyph cell of a wide character.
-    fn display_cursor(&self) -> GridPoint;
-    fn cursor_style(&self) -> EngineCursorStyle;
-    /// `OSC 12` cursor color.
-    fn cursor_color(&self) -> Option<(u8, u8, u8)>;
-    fn cursor_template(&self) -> CursorTemplate<Self::Link>;
-    /// Mode 47 or 1047 entered the alternate screen without DECSC, so the
-    /// primary saved cursor can differ from the primary cursor.
-    fn alt_keeps_saved(&self) -> bool {
-        false
-    }
-    /// Return true when the engine serialized its own keyboard stack.
-    fn write_keyboard_stack(&self, _writer: &mut impl std::io::Write) -> std::io::Result<bool> {
-        Ok(false)
-    }
-    fn insert_mode(&self) -> bool;
-    fn newline_mode(&self) -> bool;
-    fn pending_wrap(&self) -> bool;
-    fn charsets(&self) -> Charsets;
-    fn saved_cursor(&self) -> Option<ReplayPosition<Self::Link>>;
-    fn replay_state(&self) -> Option<ReplayState> {
-        None
-    }
-    /// `OSC 0/2` title, `None` when unset or reset.
-    fn title(&self) -> Option<String>;
-    fn bell_count(&self) -> u64;
-    /// Pending `OSC 52` stores.
-    fn clipboard_event_count(&self) -> usize;
-    fn drain_clipboard_events(&mut self) -> Vec<TerminalClipboardEvent>;
-
-    /// A row of the active screen, by absolute line (`< history_size() + screen_lines()`).
-    fn row(&self, absolute_line: usize) -> Self::Row<'_>;
-    /// Visit the text and pen of each run, including trailing blanks, and
-    /// return the soft wrap flag. Decline without visiting if the snapshot
-    /// needs cell layout, hyperlinks or underline decorations.
-    fn visit_snapshot_runs<'a>(
-        &'a self,
-        _absolute: usize,
-        _cols: u16,
-        _scratch: &mut String,
-        _cache: &mut TextCache<'a>,
-        _visit: impl FnMut(&str, CellColor, CellColor, CellAttrs),
-    ) -> Option<bool> {
-        None
-    }
-    /// Append the physical line for text export and search. Engines with
-    /// compact history can avoid materializing cells on plain rows.
-    fn push_line_text<'a>(&'a self, absolute: usize, out: &mut String, _cache: &mut TextCache<'a>) {
-        push_plain_line_text(&self.row(absolute), out);
-    }
-    /// Visit each glyph and its stored width on a hard-ended row of
-    /// packed graphemes. Decline without visiting on all other rows.
-    fn visit_packed_row(&self, _absolute: usize, _visit: impl FnMut(&str, usize)) -> bool {
-        false
-    }
-    /// Append an entire row when the same text serves both search and
-    /// display selection. Return its scalar layout and soft wrap flag.
-    /// Each scalar occupies a column, with NUL marking a wide continuation.
-    /// A declined row leaves the output untouched.
-    fn push_scalar_row<'a>(
-        &'a self,
-        _absolute: usize,
-        _out: &mut String,
-        _cache: &mut TextCache<'a>,
-    ) -> Option<(&'a str, bool)> {
-        None
-    }
-    /// Fill an empty buffer with a hard-ended history row ready for VT
-    /// replay. Start and end with default SGR and no open hyperlink.
-    /// Update the clustering mode only on success. Other rows need cells.
-    fn plain_replay_row<'a>(
-        &'a self,
-        _absolute: usize,
-        _out: &mut String,
-        _cache: &mut TextCache<'a>,
-        _clustered: &mut Option<bool>,
-    ) -> bool {
-        false
-    }
-    /// Styled, hard-ended history rows sharing one immutable base during
-    /// replay. Edits replace individual scalars without changing style.
-    fn replay_patch(&self, _absolute: usize) -> Option<ReplayPatch<'_>> {
-        None
-    }
-    /// Spend one bounded step compressing retained history; call while the terminal is idle.
-    /// Returns whether more work remains for this idle period.
-    fn compress_idle(&mut self) -> bool {
-        false
-    }
-    /// Whether that row soft-wraps into the next, without reading its cells.
-    fn row_wrapped(&self, absolute_line: usize) -> bool {
-        self.row(absolute_line).wrapped()
-    }
-    /// Run `read` with the primary screen readable as the active one, then put things back.
-    fn with_primary_screen<R>(&mut self, read: impl FnOnce(&Self) -> R) -> R;
-
-    /// Read the grid that should be painted before the continuation bytes.
-    fn with_replay_screen<R>(&mut self, primary: bool, read: impl FnOnce(&Self) -> R) -> R {
-        if primary {
-            self.with_primary_screen(read)
-        } else {
-            read(self)
-        }
-    }
-}
 /// Absolute line of a live-screen-relative `line`, clamped at the oldest retained line.
 pub fn absolute_line(history_size: usize, line: i32) -> usize {
     usize::try_from((i64::from(line) + history_size as i64).max(0)).unwrap_or(0)

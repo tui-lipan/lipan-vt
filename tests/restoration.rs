@@ -1,6 +1,5 @@
 use lipan_vt::integration::{
     DecodedHistorySnapshot, EngineConfig, EngineCursorShape, EngineCursorStyle, NativeEngine,
-    TerminalEngine,
 };
 use lipan_vt::{CellAttrs, CellColor, Terminal};
 

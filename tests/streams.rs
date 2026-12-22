@@ -671,6 +671,24 @@ fn bracketed_paste_and_cursor_mode_queries_follow_fragmented_toggles() {
 }
 
 #[test]
+fn mouse_mode_queries_keep_reply_order_and_restore_the_active_mode() {
+    // All tracking modes share one saved slot. Even a reset for a
+    // different mode disables tracking.
+    let bytes = b"A\x1b[6n\x1b[?1002h\x1b[?1000s\x1b[?1003h\x1b[?1002$p\x1b[?9r\x1b[?1002$p\x1b[?1000l\x1b[?1002$pB\x1b[6n";
+    for cut in 0..=bytes.len() {
+        let mut term = Terminal::new(1, 8, 0);
+        let mut replies = Vec::new();
+        for part in [&bytes[..cut], &bytes[cut..]] {
+            term.feed_with(part, |reply| replies.extend_from_slice(reply));
+        }
+        assert_eq!(
+            replies, b"\x1b[1;2R\x1b[?1002;2$y\x1b[?1002;1$y\x1b[?1002;2$y\x1b[1;3R",
+            "cut {cut}"
+        );
+    }
+}
+
+#[test]
 fn short_named_colors_preserve_other_attributes_and_links() {
     use lipan_vt::NamedColor;
     let input =

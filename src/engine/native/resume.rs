@@ -31,10 +31,11 @@ impl NativeEngine {
                 write_cursor(self, writer, grid.rows as u16, grid.cols as u16, false)?;
             }
         }
-        self.write_key_stack(writer)
+        self.write_keyboard_stack(writer)
     }
 
-    pub(super) fn write_key_stack(&self, writer: &mut impl Write) -> io::Result<()> {
+    /// Write the active keyboard protocol stack as VT sequences.
+    pub fn write_keyboard_stack(&self, writer: &mut impl Write) -> io::Result<()> {
         let screen = &self.state.screen;
         if let Some((&base, rest)) = screen.keyboard.split_first() {
             if base != 0 {
@@ -51,9 +52,6 @@ impl NativeEngine {
 
     /// Seed XTSAVE slots while moving the cursor and changing modes is safe.
     pub fn write_saved_modes(&self, writer: &mut impl Write) -> io::Result<()> {
-        if let Some(code) = self.state.program.saved_tracking() {
-            write!(writer, "\x1b[?{code}h\x1b[?{code}s\x1b[?{code}l")?;
-        }
         self.state.saved_modes.write(writer)
     }
 

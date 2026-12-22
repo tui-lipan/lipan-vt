@@ -26,6 +26,7 @@ impl ModeStatus {
 #[derive(Clone, Copy)]
 pub(super) struct SavedModes {
     flags: ModeFlags,
+    tracking: Option<u16>,
     origin: bool,
     alternate_scroll: bool,
     blink: Option<bool>,
@@ -37,6 +38,7 @@ impl Default for SavedModes {
         flags.set(ModeFlags::SHOW_CURSOR, true);
         Self {
             flags,
+            tracking: None,
             origin: false,
             alternate_scroll: true,
             blink: None,
@@ -52,6 +54,9 @@ impl SavedModes {
             write!(writer, "\x1b[?{code}s")?;
             crate::replay::write_dec_mode(writer, code, !enabled)
         };
+        if let Some(code) = self.tracking {
+            save(code, true)?;
+        }
         for code in [1, 7, 25, 66, 1004, 1005, 1006, 1015, 1016, 2004] {
             let Some(flag) = private_flag(code) else {
                 continue;
@@ -120,6 +125,18 @@ fn private_flag(code: u16) -> Option<ModeFlags> {
     })
 }
 
+// Mouse tracking modes share one slot. Setting a mode replaces the previous
+// selection, and resetting any of them turns tracking off.
+pub(super) fn tracking_flag(code: u16) -> Option<ModeFlags> {
+    Some(match code {
+        9 => ModeFlags::MOUSE_X10,
+        1000 => ModeFlags::MOUSE_REPORT_CLICK,
+        1002 => ModeFlags::MOUSE_DRAG,
+        1003 => ModeFlags::MOUSE_MOTION,
+        _ => return None,
+    })
+}
+
 impl State {
     fn private(&mut self, code: u16, on: bool) {
         if let Some(flag) = private_flag(code) {
@@ -135,6 +152,7 @@ impl State {
                 self.origin = on;
                 self.position(0, 0);
             }
+            _ if tracking_flag(code).is_some() => self.tracking = on.then_some(code),
             12 => self.blink = Some(on),
             1007 => self.alternate_scroll = on,
             47 | 1047 | 1049 => self.switch_alt_screen(code, on),
@@ -224,6 +242,7 @@ impl State {
         }
         match code {
             6 => self.saved_modes.origin = self.origin,
+            _ if tracking_flag(code).is_some() => self.saved_modes.tracking = self.tracking,
             12 => self.saved_modes.blink = self.blink,
             1007 => self.saved_modes.alternate_scroll = self.alternate_scroll,
             _ => {}
@@ -238,6 +257,7 @@ impl State {
         }
         match code {
             6 => self.private(6, self.saved_modes.origin),
+            _ if tracking_flag(code).is_some() => self.tracking = self.saved_modes.tracking,
             12 => self.blink = self.saved_modes.blink,
             1007 => self.alternate_scroll = self.saved_modes.alternate_scroll,
             _ => {}
@@ -258,6 +278,9 @@ impl State {
         }
         match code {
             6 => ModeStatus::from_bool(self.origin),
+            _ if tracking_flag(code).is_some() => {
+                ModeStatus::from_bool(self.tracking == Some(code))
+            }
             12 => ModeStatus::from_bool(
                 self.blink
                     .unwrap_or(self.config.default_cursor_style.blinking),
@@ -286,6 +309,7 @@ impl State {
         self.bottom = self.screen.grid.rows;
         self.screen.pen = Cell::default();
         self.screen.saved = SavedCursor::default();
+        self.modify_other_keys = ModifyOtherKeys::Off;
         self.screen.charsets = [false; 4];
         self.screen.charset = 0;
         self.shape = None;
@@ -576,7 +600,6 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
         if ignore {
             return;
         }
-        self.semantic().esc_dispatch(inter, false, b);
         let s = &mut *self.state;
         s.width_recovery = None;
         match (inter, b) {
@@ -594,6 +617,7 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
             (b"", b'n') => s.screen.charset = 2,
             (b"", b'o') => s.screen.charset = 3,
             (b"", b'c') => {
+                self.observer.pointer_reset();
                 self.flush();
                 let s = &mut *self.state;
                 let mut fresh = State::new(s.config, s.default_grapheme_clustering);
@@ -639,7 +663,20 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
             return;
         }
         if !inter.is_empty() {
-            self.semantic().csi_dispatch(params, inter, false, action);
+            match (inter, action) {
+                (b"!", 'p') => self.observer.pointer_reset(),
+                (b"?", 'h' | 'l') => {
+                    for param in params.iter() {
+                        if matches!(param, [47] | [1047] | [1049]) {
+                            self.observer.alternate_screen(action == 'h');
+                        }
+                    }
+                }
+                (b">", 'q') if no_params(params) => {
+                    self.observer.xtversion_query();
+                }
+                _ => {}
+            }
             self.anchor();
         }
         let s = &mut *self.state;
@@ -652,7 +689,7 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
         match (inter, action) {
             (b"", 'm') => s.sgr(params),
             (b"?", 'm') if single_param(params) == Some(4) => {
-                let level = match s.program.modify_other_keys() {
+                let level = match s.modify_other_keys {
                     ModifyOtherKeys::Off => 0,
                     ModifyOtherKeys::Level1 => 1,
                     ModifyOtherKeys::Level2 => 2,
@@ -684,16 +721,19 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
                     }
                 }
             }
-            (b"!", 'p') if no_params(params) => {
-                s.soft_reset();
-                // DECSTR resets modifyOtherKeys in xterm and Ghostty; reset ProgramModes too.
-                self.semantic()
-                    .csi_dispatch(&Params::default(), b">", false, 'm');
-            }
-            (b">", 'n') if no_params(params) => {
-                // `CSI > n` disables all xterm key-modifier options, including modifyOtherKeys.
-                self.semantic()
-                    .csi_dispatch(&Params::default(), b">", false, 'm');
+            (b"!", 'p') if no_params(params) => s.soft_reset(),
+            // XTMODKEYS resource 4 selects modifyOtherKeys. Omitted
+            // parameters and CSI > n reset the setting.
+            (b">", 'm' | 'n') => {
+                let mut params = params.iter();
+                s.modify_other_keys = match (action, params.next(), params.next()) {
+                    (_, None | Some([0]), None)
+                    | ('n', Some([4]), _)
+                    | ('m', Some([4]), None | Some([0])) => ModifyOtherKeys::Off,
+                    ('m', Some([4]), Some([1])) => ModifyOtherKeys::Level1,
+                    ('m', Some([4]), Some(_)) => ModifyOtherKeys::Level2,
+                    _ => return,
+                };
             }
             (b" ", 'q') => {
                 if let Some(style) = single_param(params) {
@@ -746,9 +786,6 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
                     return;
                 };
                 let private = inter == b"?$";
-                if private && semantic::is_mouse_tracking_mode(mode) {
-                    return;
-                }
                 let status = s.query(mode, private) as u8;
                 let prefix = if private { "?" } else { "" };
                 self.observer
@@ -815,7 +852,9 @@ impl<O: EngineObserver> Perform for Dispatch<'_, O> {
     fn osc_dispatch(&mut self, params: &[&[u8]], bell: bool) {
         self.print_pending();
         self.state.dcs.cancel_pending();
-        self.semantic().osc_dispatch(params, bell);
+        if matches!(params.first(), Some(&(b"7" | b"9" | b"22" | b"133"))) {
+            self.observer.osc(params);
+        }
         self.anchor();
         let s = &mut *self.state;
         let Some((&cmd, rest)) = params.split_first() else {

@@ -1,7 +1,7 @@
 use crate::engine::{
     AnchorKind, Cell, CellAttrs, CellColor, CellRead, CursorAnchor, EngineAnchor, EngineConfig,
     EngineCursorShape, EngineCursorStyle, EngineObserver, GridStep, ModeFlags, NativeEngine,
-    ResizeRequest, Row, RowRead, TerminalEngine, TextCache,
+    ResizeRequest, Row, RowRead, TextCache,
 };
 use crate::{TerminalClipboardEvent, TerminalDamage};
 
@@ -223,17 +223,12 @@ impl<F: FnMut(&[u8])> EngineObserver for Replies<F> {
     fn respond(&mut self, b: Vec<u8>) {
         (self.0)(&b);
     }
-    fn ordered_reply(&mut self, b: Vec<u8>) {
-        self.respond(b);
-    }
+
     fn grid_step(&mut self, _: GridStep) {}
     fn osc(&mut self, _: &[&[u8]]) {}
     fn xtversion_query(&mut self) {}
     fn pointer_reset(&mut self) {}
     fn alternate_screen(&mut self, _: bool) {}
-    fn wants_anchor(&self) -> bool {
-        false
-    }
     fn take_anchor(&mut self) -> Option<NoAnchor> {
         None
     }

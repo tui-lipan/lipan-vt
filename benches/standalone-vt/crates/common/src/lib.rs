@@ -12,9 +12,10 @@ mod tests {
     use crate::canonical::{CanonicalCell, ViewportMirror, normalized_text_digest};
     use crate::expected::{check_lines_match, expected_styled_viewport};
     use crate::workloads::{
-        APP_RECORDINGS, FIXED_CASES, LATENCY_CASES, MEMORY_CASES, OBSERVE_CASES, RESIZE_SPECS,
-        VARIABLE_CASES, build_extract_workload, build_feed_input, build_latency_workload,
-        build_resize_workload, default_corpus_dir, split_variable_chunks,
+        APP_RECORDINGS, FIXED_CASES, LATENCY_CASES, MEMORY_CASES, OBSERVE_CASES,
+        PAIRED_LATENCY_CASES, RESIZE_SPECS, VARIABLE_CASES, build_extract_workload,
+        build_feed_input, build_latency_workload, build_resize_workload, default_corpus_dir,
+        split_variable_chunks,
     };
 
     #[test]
@@ -74,6 +75,47 @@ mod tests {
         assert!(a.iter().all(|c| !c.is_empty() && c.len() <= 31));
         let joined: Vec<u8> = a.iter().flat_map(|c| c.iter().copied()).collect();
         assert_eq!(joined, bytes);
+    }
+
+    #[test]
+    fn fragmented_clusters_split_every_cluster_without_changing_the_stream() {
+        assert_eq!(PAIRED_LATENCY_CASES, ["lat-emoji-fragmented"]);
+        let whole = build_latency_workload("lat-emoji-cluster");
+        let split = build_latency_workload("lat-emoji-fragmented");
+        assert_eq!(split.setup_bytes, whole.setup_bytes);
+        assert_eq!(split.requires_mode_2027, whole.requires_mode_2027);
+        assert_eq!(split.writes.concat(), whole.writes.concat());
+        assert_eq!(
+            split.writes,
+            build_latency_workload("lat-emoji-fragmented").writes
+        );
+
+        // Walk both schedules together and record how each cluster is cut.
+        let mut reads = split.writes.iter();
+        let (mut between, mut inside) = (HashSet::new(), HashSet::new());
+        for write in &whole.writes {
+            let text = std::str::from_utf8(write).unwrap();
+            let mut end = 0;
+            let mut count = 0;
+            while end < write.len() {
+                let read = reads.next().unwrap();
+                assert!(!read.is_empty());
+                end += read.len();
+                count += 1;
+                if end < write.len() {
+                    if text.is_char_boundary(end) {
+                        between.insert(text);
+                    } else {
+                        inside.insert(text);
+                    }
+                }
+            }
+            assert_eq!(end, write.len(), "a read spans two writes");
+            assert_eq!(count == 1, text == "\r\n", "{text:?} in {count} reads");
+        }
+        assert!(reads.next().is_none());
+        assert_eq!(inside.len(), 8);
+        assert_eq!(between.len(), 6);
     }
 
     #[test]

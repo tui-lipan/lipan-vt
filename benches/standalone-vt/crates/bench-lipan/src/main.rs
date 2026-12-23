@@ -226,19 +226,22 @@ mod tests {
         styled_viewport_line,
     };
 
-    #[test]
-    fn clustered_latency_writes_keep_every_glyph_and_spacer() {
-        let work = build_latency_workload("lat-emoji-cluster");
+    fn feed_clusters<'a>(writes: impl IntoIterator<Item = &'a [u8]>) -> LipanEngine {
         let seed: String = (0..60).map(|i| format!("seed line {i:03}\r\n")).collect();
         let mut engine = LipanEngine::new(DEFAULT_ROWS, DEFAULT_COLS, DEFAULT_HISTORY);
         engine.feed(seed.as_bytes());
-        engine.feed(&work.setup_bytes);
-        for write in &work.writes {
+        engine.feed(&build_latency_workload("lat-emoji-cluster").setup_bytes);
+        for write in writes {
             engine.feed(write);
         }
+        engine
+    }
 
+    /// Check the grid against the unsplit clusters, independently of the engine.
+    fn assert_clusters(engine: &LipanEngine) {
         // This schedule contains only complete two-column clusters and CRLF.
         // Check the retained rows too, including the final partial row.
+        let work = build_latency_workload("lat-emoji-cluster");
         let lines = work.writes.split(|w| w == b"\r\n");
         let mut end = (0, 0);
         for (i, line) in lines.enumerate() {
@@ -262,6 +265,38 @@ mod tests {
         }
         let cursor = engine.vt.cursor();
         assert_eq!((engine.vt.history_size() + cursor.row, cursor.column), end);
+    }
+
+    #[test]
+    fn clustered_latency_writes_keep_every_glyph_and_spacer() {
+        let work = build_latency_workload("lat-emoji-cluster");
+        assert_clusters(&feed_clusters(work.writes.iter().map(Vec::as_slice)));
+    }
+
+    #[test]
+    fn fragmented_clusters_leave_the_same_grid_as_unsplit_text() {
+        let work = build_latency_workload("lat-emoji-fragmented");
+        let stream = work.writes.concat();
+        let mut split = feed_clusters(work.writes.iter().map(Vec::as_slice));
+        let mut whole = feed_clusters([stream.as_slice()]);
+        assert_clusters(&split);
+        assert_clusters(&whole);
+
+        assert_eq!(split.extract_text(), whole.extract_text());
+        assert_eq!(split.cursor(), whole.cursor());
+        assert_eq!(split.history_size(), whole.history_size());
+        for y in 0..whole.history_size() + usize::from(DEFAULT_ROWS) {
+            let (a, b) = (split.vt.row(y).unwrap(), whole.vt.row(y).unwrap());
+            assert_eq!(a.cells(), b.cells(), "row {y}");
+            assert_eq!(a.wrapped(), b.wrapped(), "row {y}");
+        }
+        let [a, b] = [&mut split, &mut whole].map(|engine| {
+            let mut view =
+                ViewportMirror::new(usize::from(DEFAULT_ROWS), usize::from(DEFAULT_COLS));
+            engine.read_full_viewport(&mut view);
+            view
+        });
+        assert_eq!(a.first_diff(&b), None);
     }
 
     #[test]

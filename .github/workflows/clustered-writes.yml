@@ -1,0 +1,46 @@
+name: Clustered write study
+on:
+  workflow_dispatch:
+    inputs:
+      rotations:
+        description: Process pairs per case, an even number. Report 24 or more
+        type: number
+        default: 200
+  # Run branches that change the study, before their results are merged.
+  push:
+    branches-ignore: [main]
+    paths:
+      - benches/standalone-vt/clustered.py
+      - .github/workflows/clustered-writes.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The toolchain of the first study on the Ryzen 7 9700X.
+      RUSTUP_TOOLCHAIN: 1.96.1
+    steps:
+      # The study archives v0.2.0 and v0.2.1, so fetch the full history and tags.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install 1.96.1 --profile minimal
+      - name: Check the grid on this processor
+        run: >-
+          cargo test --locked --manifest-path benches/standalone-vt/Cargo.toml
+          -p standalone-vt-common -p bench-lipan
+      - name: Alternate the paired binaries on one logical CPU
+        id: study
+        env:
+          ROTATIONS: ${{ inputs.rotations }}
+        run: >-
+          python3 benches/standalone-vt/clustered.py
+          --rotations "${ROTATIONS:-200}" --out-dir target/clustered-writes
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.study.outcome != 'skipped' }}
+        with:
+          name: clustered-writes-${{ github.sha }}-${{ github.run_attempt }}
+          path: target/clustered-writes/
+          if-no-files-found: error

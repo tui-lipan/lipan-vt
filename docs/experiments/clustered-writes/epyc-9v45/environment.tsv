@@ -1,0 +1,33 @@
+key	value
+timestamp_utc	2026-12-23T00:49:25.509886+00:00
+git_head	679e49cb92ccf05086703c0c0ef59d4feb9ea747
+git_branch	bench/clustered-second-cpu
+os	Linux-7.0.0-1024-azure-x86_64-with-glibc2.43
+kernel	Linux 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64
+cpu_model	AMD EPYC 9V45 96-Core Processor
+logical_cpus	4
+pinned_cpu	3
+pinned_cpu_smt_siblings	2-3
+scaling_governor	
+cpu_boost	
+loadavg_start	[2.1611328125, 0.5751953125, 0.19287109375]
+rustc	rustc 1.96.1 (31fca3adb 2026-06-26)
+cargo	cargo 1.96.1 (356927216 2026-06-26)
+rustflags	
+rustc_verbose	rustc 1.96.1 (31fca3adb 2026-06-26); binary: rustc; commit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd; commit-date: 2026-06-26; host: x86_64-unknown-linux-gnu; release: 1.96.1; LLVM version: 22.1.2
+rotations	200
+reportable	True
+harness_uncommitted	False
+revision HEAD	679e49cb92ccf05086703c0c0ef59d4feb9ea747
+revision v0.2.0	876b28cd1fe7f0cdc162ec852c6fa0561aa15b79
+revision v0.2.1	3c90370c25213dfdd8c3596d8ccfa509f7e23644
+binary v020-adapter020 sha256	93f81825ac5e02082db9b6a139f3d898da02f6baf02d1a4c5f7f3f4a7dcf347a
+overlay v020-adapter020	benches/standalone-vt/crates/common/src/lib.rs,benches/standalone-vt/crates/common/src/workloads.rs
+binary v021-adapter021 sha256	7361660114839b1e81f898f431c0dc30b65d3e7a46cf777fae0782921b62b6c7
+overlay v021-adapter021	benches/standalone-vt/crates/common/src/lib.rs,benches/standalone-vt/crates/common/src/workloads.rs
+binary v021-adapter020 sha256	808a6a7d765131ed45818b7c952cdbce9b28bcc95af9f979baceb53c430128e9
+overlay v021-adapter020	benches/standalone-vt/crates/bench-lipan/src/main.rs,benches/standalone-vt/crates/common/src/lib.rs,benches/standalone-vt/crates/common/src/workloads.rs
+binary head-adapter021 sha256	fe4d94f4737def01c7d7a3f722940a1b2460de4757b4edd667fb8a69499c905e
+overlay head-adapter021	benches/standalone-vt/crates/bench-lipan/src/main.rs
+timed_seconds	19.1
+loadavg_end	[2.0341796875, 0.65185546875, 0.2265625]

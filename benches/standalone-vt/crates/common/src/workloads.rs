@@ -790,10 +790,39 @@ pub const LATENCY_CASES: &[&str] = &[
     "lat-readline-edit",
 ];
 
+/// Cases for paired lipan-vt binaries, outside the published four-engine suite.
+pub const PAIRED_LATENCY_CASES: &[&str] = &["lat-emoji-fragmented"];
+
 pub struct LatencyWorkload {
     pub setup_bytes: Vec<u8>,
     pub writes: Vec<Vec<u8>>,
     pub requires_mode_2027: bool,
+}
+
+/// Split every cluster into at least two reads, leaving CRLF whole. Alternate
+/// groups of eight writes cut between scalars or two bytes into each scalar.
+/// Single-scalar clusters are always cut inside the scalar.
+fn split_cluster_writes(writes: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let mut reads = Vec::new();
+    for (i, write) in writes.iter().enumerate() {
+        let text = std::str::from_utf8(write).unwrap();
+        if text == "\r\n" {
+            reads.push(write.clone());
+            continue;
+        }
+        let inside = (i / 8) % 2 == 1 || text.chars().count() == 1;
+        let offset = if inside { 2 } else { 0 };
+        let mut start = 0;
+        for (scalar, _) in text.char_indices() {
+            let cut = scalar + offset;
+            if cut > start {
+                reads.push(write[start..cut].to_vec());
+                start = cut;
+            }
+        }
+        reads.push(write[start..].to_vec());
+    }
+    reads
 }
 
 pub fn build_latency_workload(case: &str) -> LatencyWorkload {
@@ -860,6 +889,14 @@ pub fn build_latency_workload(case: &str) -> LatencyWorkload {
                 setup_bytes: b"\x1b[?2027h".to_vec(),
                 writes,
                 requires_mode_2027: true,
+            }
+        }
+        // The same byte stream as `lat-emoji-cluster`, so the final grid must agree.
+        "lat-emoji-fragmented" => {
+            let whole = build_latency_workload("lat-emoji-cluster");
+            LatencyWorkload {
+                writes: split_cluster_writes(&whole.writes),
+                ..whole
             }
         }
         "lat-styled-small" => {

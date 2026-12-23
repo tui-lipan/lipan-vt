@@ -1,0 +1,13 @@
+pair	case	unit	pairs	baseline_median	candidate_median	median_change_ns	median_change_pct	slower_pairs	tied_pairs	change_ns_baseline_first	change_ns_candidate_first
+release	latency lat-ascii-1b	ns/write	200	16.640	11.795	-4.740	-28.89	3	0	-4.780	-4.560
+release	latency lat-cjk-3b	ns/write	200	20.680	17.505	-3.500	-16.69	7	0	-3.820	-3.225
+release	latency lat-emoji-cluster	ns/write	200	83.325	86.350	+3.110	+3.73	174	1	+3.025	+3.230
+release	latency lat-emoji-fragmented	ns/write	200	52.575	57.560	+5.150	+9.92	197	0	+4.430	+5.485
+original	latency lat-ascii-1b	ns/write	200	16.640	11.870	-4.690	-28.22	4	0	-4.735	-4.605
+original	latency lat-cjk-3b	ns/write	200	20.745	17.550	-3.535	-17.00	11	0	-3.540	-3.515
+original	latency lat-emoji-cluster	ns/write	200	83.445	85.840	+2.225	+2.66	164	0	+2.145	+2.280
+original	latency lat-emoji-fragmented	ns/write	200	52.795	57.095	+4.230	+8.02	190	0	+3.955	+4.325
+current	latency lat-ascii-1b	ns/write	200	11.800	11.860	+0.030	+0.25	114	4	+0.005	+0.065
+current	latency lat-cjk-3b	ns/write	200	17.525	17.340	+0.090	+0.53	107	0	+0.160	+0.015
+current	latency lat-emoji-cluster	ns/write	200	86.215	86.225	-0.145	-0.17	93	0	-0.145	-0.115
+current	latency lat-emoji-fragmented	ns/write	200	57.675	58.810	+1.090	+1.89	140	0	+1.050	+1.225

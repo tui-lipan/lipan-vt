@@ -4,6 +4,7 @@ use crate::canonical::{
     ATTR_BOLD, ATTR_ITALIC, ATTR_UNDERLINE, CanonicalCell, CanonicalColor, CanonicalCursor,
     ViewportMirror, normalize_text,
 };
+use crate::runner::VtEngine;
 use crate::workloads::{
     CYRILLIC_LINE, DEFAULT_COLS, DEFAULT_ROWS, EAST_ASIAN_LINE, LATIN1_LINE, PLAIN_LINE,
     rollover_expected_line,
@@ -364,5 +365,30 @@ pub fn check_lines_match(
             return Err("suffix text did not match expected tail".into());
         }
         Ok(lines.len())
+    }
+}
+
+/// Print the emoji row from the Rozi pane replay at 45 columns, or reflow it from 72.
+/// Mode 2027 leaves two columns spare. Without it the caller supplies the expected
+/// rows, because engines differ on the width of a regional indicator.
+pub fn check_joined_emoji<E: VtEngine>(legacy: &str, legacy_cursor: (usize, usize)) {
+    let row = "0003 emoji 🦀 🚀 family 👩\u{200d}👩\u{200d}👧 flag 🇵🇱 heart ❤\u{fe0f}";
+    for (mode, text, cursor) in [
+        ("\x1b[?2027l", legacy, legacy_cursor),
+        ("\x1b[?2027h", row, (0, 43)),
+    ] {
+        for (columns, read) in [(45, row.len()), (45, 1), (72, row.len())] {
+            let mut engine = E::new(4, columns, 10);
+            engine.feed(mode.as_bytes());
+            for bytes in row.as_bytes().chunks(read) {
+                engine.feed(bytes);
+            }
+            engine.resize(4, 45);
+            let case = format!("{} {mode:?} from {columns} read {read}", E::NAME);
+            assert_eq!(normalize_text(&engine.extract_text()), text, "{case}");
+            let at = engine.cursor();
+            // Reflow can move the first row into history.
+            assert_eq!((engine.history_size() + at.row, at.col), cursor, "{case}");
+        }
     }
 }

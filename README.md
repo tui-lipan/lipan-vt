@@ -36,6 +36,20 @@ rows with newlines, including soft wraps and trailing empty rows.
 `row()` exposes the wrap bit and all columns, including wide spacers.
 `set_grapheme_clustering(true)` enables DEC mode 2027 by default.
 
+Without mode 2027, each scalar advances the cursor by its own width. For the
+text below that matches glibc's `wcwidth`. With the mode on, a grapheme
+cluster takes one or two columns. `text()` returns the original scalars
+in both cases.
+
+| Text | Columns, 2027 off | Columns, 2027 on |
+| --- | ---: | ---: |
+| Family joined from three people `👩‍👩‍👧` | 6 | 2 |
+| Flag `🇵🇱` | 2 | 2 |
+| One regional indicator `🇵` | 1 | 2 |
+| Heart with VS16 `❤️` | 1 | 2 |
+
+With autowrap on, a two-column glyph that does not fit starts the next row.
+
 Use `feed_with` for interactive programs and queue replies back to the
 child process. `feed` discards replies. Handle any pending OSC 52 writes
 with `drain_clipboard_events` after each batch. The queue retains the first

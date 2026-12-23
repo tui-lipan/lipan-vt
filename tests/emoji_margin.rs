@@ -75,6 +75,20 @@ fn source(glyphs: Glyphs) -> String {
     glyphs.iter().map(|&(text, _)| text).collect()
 }
 
+// The text to copy: one line per row, without spacers or padding.
+fn copied(rows: &[Vec<Expected>]) -> String {
+    let lines: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            row.iter()
+                .filter(|(_, attrs)| !attrs.intersects(CellAttrs::SPACERS))
+                .map(|(text, _)| text.as_str())
+                .collect()
+        })
+        .collect();
+    lines.join("\n")
+}
+
 fn observed(cell: &Cell) -> Expected {
     let text = std::iter::once(cell.character()).chain(cell.combining().iter().copied());
     (text.collect(), cell.attributes())
@@ -94,8 +108,8 @@ fn check_rows(term: &Terminal, first: usize, expected: &[Vec<Expected>], case: &
     }
 }
 
-// The reported cursor is the physical column, unlike `Terminal::cursor`,
-// which moves to the start of a wide glyph.
+// The reported cursor is the physical column. `Terminal::cursor` moves
+// to the start of a wide glyph.
 fn check_cursor(term: &mut Terminal, expected: &[Vec<Expected>], cols: usize, case: &str) {
     let (y, end) = (expected.len() - 1, expected.last().unwrap().len());
     let mut reply = Vec::new();
@@ -107,6 +121,16 @@ fn check_cursor(term: &mut Terminal, expected: &[Vec<Expected>], cols: usize, ca
             y - term.history_size() + 1,
             end.min(cols - 1) + 1
         ),
+        "{case}"
+    );
+    let shown = match expected.last().unwrap().last().unwrap().1 {
+        TAIL if end == cols => cols - 2,
+        _ => end.min(cols - 1),
+    };
+    let cursor = term.cursor();
+    assert_eq!(
+        (cursor.row + term.history_size(), cursor.column),
+        (y, shown),
         "{case}"
     );
     // A full row defers the wrap until the next character.
@@ -156,7 +180,11 @@ fn joined_emoji_wrap_whole_at_every_margin_and_split() {
                     term.feed(part);
                 }
                 check_rows(&term, 0, &expected, case);
-                assert_eq!(term.text().replace('\n', ""), input, "{case}");
+                assert_eq!(
+                    term.text().trim_end_matches('\n'),
+                    copied(&expected),
+                    "{case}"
+                );
                 check_cursor(&mut term, &expected, cols, case);
             };
             let single: Vec<_> = bytes.chunks(1).collect();
@@ -185,7 +213,8 @@ fn joined_emoji_reflow_matches_direct_printing() {
                 for _ in 0..2 {
                     term.resize(rows, cols as u16);
                     check_rows(&term, 1, &narrow, &case);
-                    assert_eq!(term.text().replace('\n', ""), format!("a{input}z"));
+                    let text = format!("a\n{}\nz", copied(&narrow));
+                    assert_eq!(term.text().trim_end_matches('\n'), text, "{case}");
                     let last = term.row(1 + narrow.len()).unwrap();
                     assert_eq!(last.cells()[0].character(), 'z', "{case}");
                     term.resize(rows, 72);
@@ -193,12 +222,30 @@ fn joined_emoji_reflow_matches_direct_printing() {
                     assert_eq!(term.text().trim_end(), format!("a\n{input}\nz"));
                 }
             }
-            // The cursor stays just past the heart.
-            let mut term = Terminal::new(30, 72, 100);
-            term.set_grapheme_clustering(clustered);
-            term.feed(input.as_bytes());
-            term.resize(30, cols as u16);
-            check_cursor(&mut term, &narrow, cols, &case);
+            // The cursor stays just past the heart, narrowed and widened again.
+            for rows in [3, 30] {
+                for (back, expected, width) in [(false, &narrow, cols), (true, &wide, 72)] {
+                    let mut term = Terminal::new(rows, 72, 100);
+                    term.set_grapheme_clustering(clustered);
+                    term.feed(input.as_bytes());
+                    term.resize(rows, cols as u16);
+                    if back {
+                        term.resize(rows, 72);
+                    }
+                    let case = format!("{case} rows {rows} back {back}");
+                    check_cursor(&mut term, expected, width, &case);
+                }
+            }
         }
+    }
+}
+
+#[test]
+fn a_lone_regional_indicator_is_wide_only_when_clustered() {
+    for (mode, width) in [("\x1b[?2027l", 1), ("\x1b[?2027h", 2)] {
+        let mut term = Terminal::new(1, 8, 0);
+        term.feed(format!("{mode}🇵").as_bytes());
+        assert_eq!(term.cursor().column, width);
+        assert_eq!(term.text(), "🇵");
     }
 }

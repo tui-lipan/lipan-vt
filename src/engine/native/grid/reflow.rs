@@ -393,24 +393,28 @@ impl Reflow<'_> {
                 break;
             }
             self.marks.pop();
-            let y = self.next_row();
             let x = self.current.len();
             match target {
-                Target::Cursor => self.cursor = (y, x),
-                Target::Prompt => {
-                    self.prompt = Some(PromptAnchor {
-                        absolute_line: y,
-                        column: x.min(self.cols - 1),
-                    })
-                }
-                Target::Image(i) => self.land(i, y, x),
+                Target::Image(_) => self.land(target, self.next_row(), x.min(self.cols - 1)),
+                _ => self.land(target, self.next_row(), x),
             }
         }
     }
 
-    fn land(&mut self, image: usize, y: usize, x: usize) {
-        if let Some(images) = &mut self.images {
-            images[image] = Some((y, x.min(self.cols - 1) as u16));
+    fn land(&mut self, target: Target, y: usize, x: usize) {
+        match target {
+            Target::Cursor => self.cursor = (y, x),
+            Target::Prompt => {
+                self.prompt = Some(PromptAnchor {
+                    absolute_line: y,
+                    column: x.min(self.cols - 1),
+                })
+            }
+            Target::Image(i) => {
+                if let Some(images) = &mut self.images {
+                    images[i] = Some((y, u16::try_from(x).unwrap_or(u16::MAX)));
+                }
+            }
         }
     }
 
@@ -964,14 +968,13 @@ impl Reflow<'_> {
             self.current.push(cell);
         }
         if marked {
-            self.position(index, len);
-            // Only images are left here, beside the text. They keep their
-            // distance to it as far as the right margin allows.
-            while let Some(&(y, x, Target::Image(i))) = self.marks.last()
+            // What is left is beside the text. Images keep their distance to
+            // it, even past the right margin, so that they can come back.
+            while let Some(&(y, x, target)) = self.marks.last()
                 && y == index
             {
                 self.marks.pop();
-                self.land(i, self.next_row(), self.current.len() + (x - len));
+                self.land(target, self.next_row(), self.current.len() + (x - len));
             }
         }
         if !row.wrapped {
@@ -1072,11 +1075,12 @@ impl Grid {
                 if !p.alt_screen
                     && let Some(y) = p.absolute_line.checked_sub(removed)
                 {
-                    marks.push((
-                        y,
-                        usize::from(p.column).min(self.cols - 1),
-                        Target::Image(i),
-                    ));
+                    let mut x = usize::from(p.column);
+                    // Past the margin of a wrapped row is the line's next row.
+                    if x >= self.cols && y < self.history.len() + self.rows && self.wrapped(y) {
+                        x = self.cols - 1;
+                    }
+                    marks.push((y, x, Target::Image(i)));
                 }
             }
         }
@@ -1181,11 +1185,10 @@ impl Grid {
         let total = flow.next_row();
         // What is left of the empty tail still carries the images on it.
         while let Some((y, x, target)) = flow.marks.pop() {
-            if let Target::Image(i) = target
-                && let Some(below) = y.checked_sub(history + keep)
+            if let Some(below) = y.checked_sub(history + keep)
                 && below < total - end
             {
-                flow.land(i, end + below, x);
+                flow.land(target, end + below, x);
             }
         }
         let base = total.saturating_sub(self.rows);

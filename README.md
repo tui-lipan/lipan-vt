@@ -80,14 +80,21 @@ ordered grid notifications can feed bytes to [`integration::NativeEngine`]
 with an [`integration::EngineObserver`]. The parser dispatches events in
 stream order, including across reads that split an escape sequence.
 
-### Upgrading from 0.4.0
+### Upgrading from 0.4
 
-The API is unchanged. Hosts that pass `track` to a resize will see two changes:
+Types and signatures are unchanged. Hosts that pass `track` to a resize need to
+check their column handling:
 
-- Tracked points no longer change the text a resize keeps. 0.4.0 could push
-  the oldest text out of history to make room for a blank cell under a point.
-- A point beside the text stays on its line, up to the right margin. A point on
-  a blank row at the bottom is `None` if the rewrap needs that row for text.
+- A column in `ResizeOutcome::relocated` can now be at or above the number of
+  columns. It belongs to a point beside the text that has no cell left on its
+  line. Check the column before you index cells with it, and leave what you draw
+  there off screen.
+- Pass that column back unchanged at the next resize. The point returns to its
+  place beside the text once the screen is wide enough. 0.4 moved such a point
+  to the last column, where it could end up on the text.
+- Coming from 0.4.0, tracked points also no longer change the text a resize
+  keeps. A point on a blank row at the bottom is `None` if the rewrap needs that
+  row for text.
 
 ### Upgrading from 0.3
 

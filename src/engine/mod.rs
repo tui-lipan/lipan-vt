@@ -405,8 +405,11 @@ pub trait EngineObserver {
 /// A point to carry through a rewrap: an absolute line and column on one of the two screens.
 ///
 /// Following a point never changes the text, the wraps or the evictions. A point beside the text
-/// of its line keeps its distance to that text, up to the right margin. A point on a blank row
-/// at the bottom is gone if the rewrap needs that row.
+/// of its line keeps its distance to that text. If no cell is left there, its column is past the
+/// right margin, at or above the number of columns. Pass that column back at the next resize, and
+/// the point returns once the screen is wide enough. On a row that wraps, a column past the margin
+/// counts as the last cell. A point on a blank row at the bottom is gone if the rewrap needs that
+/// row. Points on the alternate screen are not followed, since a resize only crops it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackedPoint {
     pub absolute_line: usize,
@@ -435,8 +438,12 @@ pub struct ResizeOutcome {
     pub evicted: usize,
     /// Where the prompt anchor landed, in pre-eviction coordinates; `None` drops it.
     pub prompt: Option<PromptAnchor>,
-    /// For each tracked point, where it landed, or `None` when it is gone. `None` overall when
-    /// the column change moved no text, so line indices still hold.
+    /// For each tracked point, the line and column where it landed, or `None` when it is gone or on
+    /// the alternate screen. Lines already account for `evicted`. A column can be at or above the
+    /// number of columns, see [`TrackedPoint`], so check it before indexing cells.
+    ///
+    /// `None` overall when the resize rewrapped no text. Points then keep their column, and their
+    /// line only shifts up by `evicted`. Rows cut off at the bottom are gone.
     pub relocated: Option<Vec<Option<(usize, u16)>>>,
 }
 

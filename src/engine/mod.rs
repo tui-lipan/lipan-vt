@@ -403,6 +403,10 @@ pub trait EngineObserver {
 }
 
 /// A point to carry through a rewrap: an absolute line and column on one of the two screens.
+///
+/// Following a point never changes the text, the wraps or the evictions. A point beside the text
+/// of its line keeps its distance to that text, up to the right margin. A point on a blank row
+/// at the bottom is gone if the rewrap needs that row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackedPoint {
     pub absolute_line: usize,

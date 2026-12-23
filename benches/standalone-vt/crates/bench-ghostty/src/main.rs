@@ -527,7 +527,7 @@ fn main() {
 mod tests {
     use super::*;
     use standalone_vt_common::expected::{
-        check_app_expected, check_lines_match, expected_styled_viewport,
+        check_app_expected, check_joined_emoji, check_lines_match, expected_styled_viewport,
     };
     use standalone_vt_common::workloads::{
         APP_RECORDINGS, DEFAULT_COLS, DEFAULT_ROWS, build_resize_workload, default_corpus_dir,
@@ -597,5 +597,14 @@ mod tests {
                 "resize roundtrip failed for {id}"
             );
         }
+    }
+
+    #[test]
+    fn joined_emoji_wraps_by_its_width_in_each_mode() {
+        // Each regional indicator takes two columns, which moves "heart" right by two.
+        check_joined_emoji::<GhosttyEngine>(
+            "0003 emoji 🦀 🚀 family 👩\u{200d}👩\u{200d}👧 flag 🇵🇱 hear\nt ❤\u{fe0f}",
+            (1, 3),
+        );
     }
 }

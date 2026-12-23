@@ -218,7 +218,7 @@ fn main() {
 mod tests {
     use super::*;
     use standalone_vt_common::expected::{
-        check_app_expected, check_lines_match, expected_styled_viewport,
+        check_app_expected, check_joined_emoji, check_lines_match, expected_styled_viewport,
     };
     use standalone_vt_common::workloads::{
         APP_RECORDINGS, DEFAULT_COLS, DEFAULT_HISTORY, DEFAULT_ROWS, build_latency_workload,
@@ -351,5 +351,14 @@ mod tests {
                 "resize roundtrip failed for {id}"
             );
         }
+    }
+
+    #[test]
+    fn joined_emoji_wraps_by_its_width_in_each_mode() {
+        // Each regional indicator takes one column, so "heart " ends at the margin.
+        check_joined_emoji::<LipanEngine>(
+            "0003 emoji 🦀 🚀 family 👩\u{200d}👩\u{200d}👧 flag 🇵🇱 heart\n❤\u{fe0f}",
+            (1, 1),
+        );
     }
 }

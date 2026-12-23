@@ -201,6 +201,61 @@ fn rows_a_lower_height_evicts_before_the_rewrap_count_as_they_were() {
 }
 
 #[test]
+fn a_resize_counts_an_eviction_the_host_has_not_seen() {
+    // The emoji wraps and pushes out a row. A variation selector could still
+    // undo that, so the host hears of it with the next input or resize.
+    struct Evicted(usize);
+    impl EngineObserver for Evicted {
+        type Anchor = Never;
+        fn respond(&mut self, _: Vec<u8>) {}
+        fn grid_step(&mut self, step: GridStep) {
+            self.0 += step.evicted;
+        }
+        fn osc(&mut self, _: &[&[u8]]) {}
+        fn xtversion_query(&mut self) {}
+        fn pointer_reset(&mut self) {}
+        fn alternate_screen(&mut self, _: bool) {}
+        fn take_anchor(&mut self) -> Option<Never> {
+            None
+        }
+        fn anchor(&mut self, _: Never, _: Option<CursorAnchor>) {}
+    }
+    for (size, prompt) in [
+        ((3, 2), None),
+        ((3, 2), Some(2)),
+        ((3, 6), None),
+        ((2, 3), None),
+    ] {
+        let run = |commit: &str| {
+            let mut engine = engine(3, 4, 0, "\x1b[?2027h");
+            let mut host = Evicted(0);
+            engine.feed(
+                format!("aaaa\r\nbbbb\r\nccc⌚{commit}").as_bytes(),
+                &mut host,
+            );
+            // The host counts lines from the oldest one it knows of.
+            let line = |y: usize| y.wrapping_sub(host.0);
+            let points: Vec<_> = (0..4).map(|y| point(line(y), 1)).collect();
+            let prompt = prompt.map(|y| PromptAnchor {
+                absolute_line: line(y),
+                column: 1,
+            });
+            let out = resize(&mut engine, size, prompt, Some(&points));
+            let prompt = out.prompt.map(|p| (p.absolute_line + host.0, p.column));
+            let points = out.relocated.expect("a row rewraps");
+            (host.0, host.0 + out.evicted, prompt, points, text(&engine))
+        };
+        let (held, committed) = (run(""), run("\x1b[4h\x1b[4l"));
+        assert_eq!((held.0, committed.0), (0, 1));
+        assert_eq!((held.1, held.2), (committed.1, committed.2), "{size:?}");
+        assert_eq!(held.3[1..], committed.3[1..], "{size:?}");
+        assert_eq!(held.4, committed.4, "{size:?}");
+        // The held row is directly above the ones that the resize pushed out.
+        assert_eq!(held.3[0], Some((-(held.1 as i64), 1)), "{size:?}");
+    }
+}
+
+#[test]
 fn a_prompt_inside_a_wide_character_erases_all_of_it() {
     let mut engine = engine(3, 10, 10, "ab漢 typed");
     let prompt = PromptAnchor {

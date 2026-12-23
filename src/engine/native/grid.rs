@@ -5,7 +5,9 @@ use std::cell::OnceCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use super::{Cell, CellAttrs, CellColor, PromptAnchor, ResizeOutcome, ResizeRequest, Style};
+use super::{
+    Cell, CellAttrs, CellColor, PromptAnchor, ResizeOutcome, ResizeRequest, Style, TrackedPoint,
+};
 
 mod bulk;
 mod glyphs;
@@ -1899,7 +1901,32 @@ impl Grid {
         saved: &mut SavedRow,
     ) -> ResizeOutcome {
         let rows = self.rows as u16;
-        let widened = self.resize(&ResizeRequest { rows, ..*request }, false, saved);
+        // At the old height the row at the top of a scrolled-back view can land
+        // on the live screen, which would reset the view. Follow that row too.
+        let scrolled = self.offset > 0;
+        let mut points = request.track.unwrap_or_default().to_vec();
+        if scrolled {
+            points.push(TrackedPoint {
+                absolute_line: self.history.len() - self.offset,
+                column: 0,
+                alt_screen: false,
+            });
+        }
+        let track = (scrolled || request.track.is_some()).then_some(points.as_slice());
+        let mut widened = self.resize(
+            &ResizeRequest {
+                rows,
+                track,
+                ..*request
+            },
+            false,
+            saved,
+        );
+        let top = widened
+            .relocated
+            .as_mut()
+            .filter(|_| scrolled)
+            .and_then(|points| points.pop());
         // The prompt is already erased, and a height change moves no text
         // between rows. Only its evictions shift the positions found so far.
         let shrunk = self.resize(
@@ -1911,15 +1938,23 @@ impl Grid {
             false,
             saved,
         );
+        if let Some(top) = top {
+            // An evicted row leaves the view on the oldest one.
+            let y = top.map_or(0, |(y, _)| y.saturating_sub(shrunk.evicted));
+            self.offset = self.history.len().saturating_sub(y);
+        }
         let end = self.history.len() + self.rows;
-        let relocated = widened.relocated.map(|mut points| {
-            for point in &mut points {
-                *point = point
-                    .and_then(|(y, x)| Some((y.checked_sub(shrunk.evicted)?, x)))
-                    .filter(|&(y, _)| y < end);
-            }
-            points
-        });
+        let relocated = widened
+            .relocated
+            .filter(|_| request.track.is_some())
+            .map(|mut points| {
+                for point in &mut points {
+                    *point = point
+                        .and_then(|(y, x)| Some((y.checked_sub(shrunk.evicted)?, x)))
+                        .filter(|&(y, _)| y < end);
+                }
+                points
+            });
         ResizeOutcome {
             evicted: widened.evicted + shrunk.evicted,
             prompt: widened.prompt,

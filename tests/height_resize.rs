@@ -428,3 +428,59 @@ fn hosts_can_follow_points_and_prompts_through_a_shorter_wider_resize() {
         );
     }
 }
+
+#[test]
+fn a_scrolled_back_view_stays_on_its_text_when_the_screen_gets_shorter_and_wider() {
+    // Lines of 20 columns wrap over two rows of ten. Short ones do not wrap.
+    for (tail, count) in [("4567890123456789", 14), ("4567890123456789", 6), ("", 30)] {
+        for scrollback in [100, 6] {
+            for wanted in 1..=20 {
+                for tracked in [None, Some(&[][..])] {
+                    let mut engine = NativeEngine::new(EngineConfig {
+                        rows: 8,
+                        cols: 10,
+                        scrollback,
+                        default_cursor_style: EngineCursorStyle {
+                            shape: EngineCursorShape::Block,
+                            blinking: true,
+                        },
+                    });
+                    let lines: Vec<_> = (10..10 + count).map(|i| format!("L{i}_{tail}")).collect();
+                    engine.feed(lines.join("\r\n").as_bytes(), &mut Quiet);
+                    engine.scroll_display_to(wanted);
+                    let offset = engine.display_offset();
+                    let text = |engine: &NativeEngine, y: usize| -> String {
+                        let row = engine.row(y);
+                        row.cells().iter().map(|c| c.character()).collect()
+                    };
+                    // The label of the line at the top of the view, which can
+                    // start on the row above it.
+                    let top = engine.history_size() - offset;
+                    let label = [top, top.saturating_sub(1)]
+                        .map(|y| text(&engine, y))
+                        .into_iter()
+                        .find(|row| row.starts_with('L'))
+                        .map(|row| row[..3].to_string());
+                    let out = engine.resize(ResizeRequest {
+                        rows: 4,
+                        cols: 30,
+                        prompt: None,
+                        track: tracked,
+                    });
+                    let history = engine.history_size();
+                    let y = label
+                        .and_then(|l| (0..history + 4).find(|&y| text(&engine, y).starts_with(&l)))
+                        // Its row was evicted, so the oldest one takes its place.
+                        .unwrap_or(0);
+                    let case = format!("{count} lines, limit {scrollback}, offset {offset}");
+                    assert_eq!(engine.display_offset(), history.saturating_sub(y), "{case}");
+                    if tracked.is_none() {
+                        assert!(out.relocated.is_none(), "{case}");
+                    } else if let Some(points) = out.relocated {
+                        assert!(points.is_empty(), "{case}");
+                    }
+                }
+            }
+        }
+    }
+}

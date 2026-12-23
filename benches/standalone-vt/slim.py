@@ -9,8 +9,11 @@ from pathlib import Path
 
 import run
 
+# Newer than the published four-engine suite, so older binaries lack these cases.
+PAIRED_LATENCY_CASES = ["lat-emoji-fragmented"]
+
 # CLI arguments, metric, index of metric and indices of final state fields.
-def cases(all_cases):
+def cases(all_cases, paired=False):
     fixed = [(x, y) for x, y, _ in run.FIXED_CASES] if all_cases else [
         ("cjk", 64), ("plain", 512), ("plain", 1024), ("mixed", 4096), ("cjk", 4096)
     ]
@@ -32,6 +35,8 @@ def cases(all_cases):
             else:
                 yield f"observe {name}", "ns", 2, range(3, 8)
     latency = run.LATENCY_CASES if all_cases else ["lat-ascii-1b", "lat-cjk-3b", "lat-styled-small"]
+    if paired:
+        latency = [*latency, *PAIRED_LATENCY_CASES]
     for name in latency:
         yield f"latency {name}", "ns/write", 4, (10, 11, 12, 13)
     for name in ["mem-ascii-50k", "mem-styled-50k"]:
@@ -45,9 +50,11 @@ def main():
     parser.add_argument("--cpu", type=int, default=6)
     parser.add_argument("--rotations", type=int, default=5)
     parser.add_argument("--all", action="store_true", help="Compare every workload")
+    parser.add_argument("--paired", action="store_true",
+                        help="Add cases missing from the four-engine suite and older binaries")
     parser.add_argument("--filter", type=re.compile, help="Regular expression matching the case name")
     args = parser.parse_args()
-    workloads = [c for c in cases(args.all) if not args.filter or args.filter.search(c[0])]
+    workloads = [c for c in cases(args.all, args.paired) if not args.filter or args.filter.search(c[0])]
     if not workloads:
         parser.error("no matching cases")
     if args.rotations < 1:

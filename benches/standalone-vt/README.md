@@ -71,6 +71,44 @@ engines and read schedules must agree on the final 49,000 lines. These
 checks cover text retention and ordering. The existing viewport tests
 cover colors and attributes.
 
+## Clustered writes on another processor
+
+[clustered.py](clustered.py) repeats the [paired emoji study](../../docs/experiments/clustered-writes/)
+with one command on Linux with Rust, Python 3, tar, `taskset` and the release tags.
+Use Rust 1.96.1 to match the first processor.
+
+```sh
+RUSTUP_TOOLCHAIN=1.96.1 python3 benches/standalone-vt/clustered.py --cpu 6
+```
+
+It archives v0.2.0, v0.2.1 and `HEAD`, gives each the checkout's
+[shared harness](crates/common), and stops if any other file changes.
+Four builds run together within `--jobs`. Timing starts after all of them finish.
+
+| Output | Baseline → candidate | Adapter |
+| --- | --- | --- |
+| `release.tsv` | 0.2.0 → 0.2.1 | Each release's own |
+| `original.tsv` | 0.2.0 → 0.2.1 | 0.2.0 on both |
+| `current.tsv` | 0.2.1 → `HEAD` | 0.2.1 on both |
+
+All adapters call `Terminal`. Sharing one in the last pair keeps later adapter
+edits out of the comparison. Commit engine changes before running.
+
+`lat-emoji-fragmented` feeds the bytes of `lat-emoji-cluster` in 12,710
+reads instead of 4,000. Alternate groups cut between scalars or two bytes into
+each scalar, and every cluster arrives in at least two reads. Times are per read, so
+compare them between binaries and not with the unsplit case. The final text,
+styled cells and cursor must match the unsplit case and the published states.
+The case stays outside `run.py` to keep four-engine results comparable.
+Pass `--paired` to `slim.py` to include it when both binaries support it.
+
+`summary.tsv` has medians, the median within-pair change and the number of slower pairs.
+`environment.tsv` records the host, revisions, overlaid files and binary hashes.
+Use at least 24 rotations for reported numbers. The default 200 rotations take
+4,800 short processes. The [workflow](../../.github/workflows/clustered-writes.yml)
+runs the same command on a hosted runner and uploads the directory. Start it
+manually or push a branch that changes the script or the workflow.
+
 ## Historical four-engine results
 
 The following data describe the earlier 0.1.1 release at tui-lipan commit

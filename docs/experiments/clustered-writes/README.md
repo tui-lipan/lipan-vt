@@ -61,6 +61,10 @@ and final cursor position.
 
 ## Reproduce
 
+To repeat the first two comparisons with fragmented input and the current
+engine, run [clustered.py](../../../benches/standalone-vt/README.md#clustered-writes-on-another-processor).
+The commands below reproduce the original study, including the two probes.
+
 From the repository root with Bash, Python 3 and Linux taskset, build
 the tagged sources in separate directories. The two diagnostic edits
 apply only to the extracted copies.

@@ -16,8 +16,8 @@ the old engine nor its parser enters the main crate's dependency graph.
 The patch declares an intended difference. The pinned engine drops text below
 the cursor when the primary screen gets shorter, and the candidate
 [keeps it](../docs/architecture.md#height-changes). The patch implements that rule
-separately in the reference, so resizes stay in the comparison. Without it, 1 of
-81 corpus schedules and 134 of 2,000 generated streams diverge. Because the
+separately in the reference, so resizes stay in the comparison. When it was added, 1 of
+81 corpus schedules and 134 of 2,000 generated streams diverged without it. Because the
 expected result now comes from this project, the [height tests](../tests/height_resize.rs)
 and not this comparison are the evidence for the rule itself.
 

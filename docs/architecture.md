@@ -41,6 +41,9 @@ for the changes to host callbacks and replay.
 
 ### Height changes
 
+A resize that is both shorter and wider sets the width first, so that wrapped
+rows are joined before the height decides which rows fit.
+
 A shorter primary screen keeps text below the cursor. Inline programs such as
 fzf rest the cursor above their list and redraw with relative moves. If the
 terminal drops the list, the move down stops at the last row and the move

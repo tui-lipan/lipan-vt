@@ -1,9 +1,9 @@
 //! Following points through a resize only observes it. The text, the wraps and
 //! the evictions are those of the same resize without any points.
 use lipan_vt::integration::{
-    AnchorKind, CursorAnchor, EngineAnchor, EngineConfig, EngineCursorShape, EngineCursorStyle,
-    EngineObserver, GridStep, NativeEngine, PromptAnchor, ResizeOutcome, ResizeRequest,
-    TrackedPoint,
+    AnchorKind, CellRead, CursorAnchor, EngineAnchor, EngineConfig, EngineCursorShape,
+    EngineCursorStyle, EngineObserver, GridStep, NativeEngine, PromptAnchor, ResizeOutcome,
+    ResizeRequest, TrackedPoint,
 };
 
 struct Quiet;
@@ -138,6 +138,30 @@ fn a_prompt_inside_a_wide_character_erases_all_of_it() {
     assert_eq!(text(&engine), ["ab", "", ""]);
 }
 
+#[test]
+fn a_prompt_at_the_margin_leaves_no_padding_behind() {
+    // The wide character wraps and leaves a blank at the margin before it.
+    for below in ["", "\r\nline2\r\nline3"] {
+        let mut engine = engine(2, 10, 10, &format!("aaaaaaaaa漢{below}"));
+        let prompt = PromptAnchor {
+            absolute_line: 0,
+            column: 10,
+        };
+        resize(&mut engine, (2, 12), Some(prompt), None);
+        let plain = |cell: &lipan_vt::Cell| cell.attrs().bits() == 0;
+        assert!(engine.row(0).cells().iter().all(plain));
+        assert_eq!(text(&engine)[0], "aaaaaaaaa");
+    }
+}
+
+#[test]
+fn points_past_the_end_are_gone() {
+    let mut engine = engine(4, 20, 0, &("x".repeat(20) + "\x1b[1;1H"));
+    let points = [point(4, 0), point(usize::MAX, 0)];
+    let out = resize(&mut engine, (4, 10), None, Some(&points));
+    assert_eq!(out.relocated, Some(vec![None, None]));
+}
+
 /// A small deterministic generator, so a failing seed can be repeated.
 struct Random(u64);
 
@@ -212,7 +236,7 @@ fn points_never_change_what_a_resize_keeps() {
             });
             let prompt = (random.below(4) == 0).then(|| PromptAnchor {
                 absolute_line: cursor - random.below(cursor.min(2) + 1),
-                column: random.below(plain.columns()),
+                column: random.below(plain.columns() + 2),
             });
             let points: Vec<_> = (0..random.between(1, 5))
                 .map(|_| point(random.below(total + 3), random.below(26) as u16))

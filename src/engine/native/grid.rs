@@ -1952,7 +1952,8 @@ impl Grid {
         }
         for (i, row) in self.history.iter_mut().enumerate().skip(mark.absolute_line) {
             if mark.absolute_line == i && start > 0 {
-                let line = row.decode(self.cols, &self.dictionary);
+                let mut line = row.decode(self.cols, &self.dictionary);
+                line.detach_wrap();
                 row.write(&line.cells[..start], false);
             } else {
                 *row = Saved::default();
@@ -1970,7 +1971,7 @@ impl Grid {
                 0
             };
             row.edit()[col..].fill(Cell::default());
-            row.wrapped = false;
+            row.detach_wrap();
         }
     }
 }

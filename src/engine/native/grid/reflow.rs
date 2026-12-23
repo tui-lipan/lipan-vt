@@ -1183,7 +1183,7 @@ impl Grid {
         while let Some((y, x, target)) = flow.marks.pop() {
             if let Target::Image(i) = target
                 && let Some(below) = y.checked_sub(history + keep)
-                && end + below < total
+                && below < total - end
             {
                 flow.land(i, end + below, x);
             }

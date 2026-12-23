@@ -1942,7 +1942,14 @@ impl Grid {
     }
 
     fn clear_prompt(&mut self, mark: PromptAnchor) {
-        let start = mark.column.min(self.cols);
+        let mut start = mark.column.min(self.cols);
+        // A prompt that starts inside a wide character takes all of it.
+        if (1..self.cols).contains(&start)
+            && mark.absolute_line < self.history.len() + self.rows
+            && self.row(mark.absolute_line)[start].flags & CellAttrs::WIDE_CHAR_SPACER.bits() != 0
+        {
+            start -= 1;
+        }
         for (i, row) in self.history.iter_mut().enumerate().skip(mark.absolute_line) {
             if mark.absolute_line == i && start > 0 {
                 let line = row.decode(self.cols, &self.dictionary);

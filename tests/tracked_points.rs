@@ -1,0 +1,242 @@
+//! Following points through a resize only observes it. The text, the wraps and
+//! the evictions are those of the same resize without any points.
+use lipan_vt::integration::{
+    AnchorKind, CursorAnchor, EngineAnchor, EngineConfig, EngineCursorShape, EngineCursorStyle,
+    EngineObserver, GridStep, NativeEngine, PromptAnchor, ResizeOutcome, ResizeRequest,
+    TrackedPoint,
+};
+
+struct Quiet;
+struct Never;
+impl EngineAnchor for Never {
+    fn kind(&self) -> AnchorKind {
+        AnchorKind::Order
+    }
+}
+impl EngineObserver for Quiet {
+    type Anchor = Never;
+    fn respond(&mut self, _: Vec<u8>) {}
+    fn grid_step(&mut self, _: GridStep) {}
+    fn osc(&mut self, _: &[&[u8]]) {}
+    fn xtversion_query(&mut self) {}
+    fn pointer_reset(&mut self) {}
+    fn alternate_screen(&mut self, _: bool) {}
+    fn take_anchor(&mut self) -> Option<Never> {
+        None
+    }
+    fn anchor(&mut self, _: Never, _: Option<CursorAnchor>) {}
+}
+
+fn engine(rows: u16, cols: u16, scrollback: usize, input: &str) -> NativeEngine {
+    let mut engine = NativeEngine::new(EngineConfig {
+        rows,
+        cols,
+        scrollback,
+        default_cursor_style: EngineCursorStyle {
+            shape: EngineCursorShape::Block,
+            blinking: true,
+        },
+    });
+    engine.feed(input.as_bytes(), &mut Quiet);
+    engine
+}
+
+fn point(absolute_line: usize, column: u16) -> TrackedPoint {
+    TrackedPoint {
+        absolute_line,
+        column,
+        alt_screen: false,
+    }
+}
+
+fn resize(
+    engine: &mut NativeEngine,
+    (rows, cols): (u16, u16),
+    prompt: Option<PromptAnchor>,
+    track: Option<&[TrackedPoint]>,
+) -> ResizeOutcome {
+    engine.resize(ResizeRequest {
+        rows,
+        cols,
+        prompt,
+        track,
+    })
+}
+
+fn text(engine: &NativeEngine) -> Vec<String> {
+    (0..engine.history_size() + engine.screen_lines())
+        .map(|y| {
+            let row = engine.row(y);
+            let text: String = row.cells().iter().map(|c| c.character()).collect();
+            text.trim_end().to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn a_point_after_the_text_does_not_add_a_row() {
+    // The text fills three rows exactly. A fourth one would push out the first.
+    let input = "x".repeat(18) + "\x1b[1;1H";
+    for column in [18, 19] {
+        let mut engine = engine(3, 20, 0, &input);
+        let out = resize(&mut engine, (3, 6), None, Some(&[point(0, column)]));
+        assert_eq!(out.evicted, 0);
+        assert_eq!(text(&engine), ["xxxxxx"; 3]);
+        assert_eq!(out.relocated, Some(vec![Some((2, 5))]));
+    }
+}
+
+#[test]
+fn a_point_beside_the_text_keeps_its_place_on_the_line() {
+    // Columns count on from the end of the text, up to the right margin.
+    for (column, expected) in [(12, (1, 2)), (14, (1, 4)), (30, (1, 9))] {
+        let mut engine = engine(4, 40, 10, "0123456789ab\r\nnext");
+        let out = resize(&mut engine, (4, 10), None, Some(&[point(0, column)]));
+        assert_eq!(out.relocated, Some(vec![Some(expected)]), "{column}");
+        assert_eq!(text(&engine), ["0123456789", "ab", "next", "", ""]);
+    }
+}
+
+#[test]
+fn points_on_blank_rows_do_not_hold_on_to_them() {
+    // The wrapped line needs two of the blank rows below the cursor.
+    let input = "x".repeat(30) + "\x1b[1;1H";
+    let mut engine = engine(5, 30, 0, &input);
+    let points = [point(1, 3), point(2, 25), point(3, 0), point(4, 0)];
+    let out = resize(&mut engine, (5, 10), None, Some(&points));
+    assert_eq!(out.evicted, 0);
+    assert_eq!(
+        text(&engine),
+        ["xxxxxxxxxx", "xxxxxxxxxx", "xxxxxxxxxx", "", ""]
+    );
+    // The rows that are left follow the text. The others went off the bottom.
+    let expected = vec![Some((3, 3)), Some((4, 9)), None, None];
+    assert_eq!(out.relocated, Some(expected));
+}
+
+#[test]
+fn points_on_rows_a_shorter_screen_cuts_off_are_gone() {
+    let input = "x".repeat(35) + "\x1b[6;1Hbelow\x1b[1;1H\x1b[6;1H\x1b[K\x1b[1;1H";
+    let mut engine = engine(8, 40, 0, &input);
+    let points: Vec<_> = (0..8).map(|y| point(y, 0)).collect();
+    let out = resize(&mut engine, (4, 20), None, Some(&points));
+    assert_eq!(out.evicted, 0);
+    assert_eq!(text(&engine), [&"x".repeat(20), &"x".repeat(15), "", ""]);
+    let landed = out.relocated.expect("the line wraps");
+    assert_eq!(landed[..3], [Some((0, 0)), Some((2, 0)), Some((3, 0))]);
+    assert_eq!(landed[3..], [None; 5]);
+}
+
+#[test]
+fn a_prompt_inside_a_wide_character_erases_all_of_it() {
+    let mut engine = engine(3, 10, 10, "ab漢 typed");
+    let prompt = PromptAnchor {
+        absolute_line: 0,
+        column: 3,
+    };
+    resize(&mut engine, (3, 9), Some(prompt), None);
+    assert_eq!(text(&engine), ["ab", "", ""]);
+}
+
+/// A small deterministic generator, so a failing seed can be repeated.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 16) as usize % n
+    }
+
+    fn between(&mut self, low: usize, high: usize) -> usize {
+        low + self.below(high - low + 1)
+    }
+}
+
+/// Everything a resize decides on the primary screen, even while it is hidden.
+fn state(engine: &mut NativeEngine) -> impl PartialEq + std::fmt::Debug + use<> {
+    engine.with_primary_screen(|engine| {
+        let rows: Vec<_> = (0..engine.history_size() + engine.screen_lines())
+            .map(|y| {
+                let row = engine.row(y);
+                (row.cells().to_vec(), row.wrapped())
+            })
+            .collect();
+        let cursor = engine.cursor();
+        let view = (engine.history_size(), engine.display_offset());
+        (rows, view, (cursor.line, cursor.column))
+    })
+}
+
+#[test]
+fn points_never_change_what_a_resize_keeps() {
+    let mut landed = 0;
+    for seed in 1..=6000u64 {
+        let mut random = Random(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let (rows, cols) = (random.between(1, 9), random.between(1, 24));
+        let mut input = String::new();
+        for _ in 0..random.between(1, 14) {
+            match random.below(10) {
+                0..=2 => input += &"abcdefgh".repeat(5)[..random.between(1, 40)],
+                3 => input += &"漢".repeat(random.between(1, 9)),
+                4 => input += "👩🏽‍🚀e\u{301}",
+                5 | 6 => input += "\r\n",
+                7 => input += "x\x08\x1b[K",
+                8 => input += "\x1b[44m\x1b[K\x1b[m",
+                _ => {
+                    let (y, x) = (random.between(1, rows), random.between(1, cols));
+                    input += &format!("\x1b[{y};{x}H");
+                }
+            }
+        }
+        let scrollback = [0, 2, 40][random.below(3)];
+        let build = || engine(rows as u16, cols as u16, scrollback, &input);
+        let (mut plain, mut tracked) = (build(), build());
+        if random.below(4) == 0 {
+            for engine in [&mut plain, &mut tracked] {
+                engine.feed(b"\x1b[?1049h", &mut Quiet);
+            }
+        } else if random.below(3) == 0 {
+            let offset = random.below(plain.history_size() + 1);
+            plain.scroll_display_to(offset);
+            tracked.scroll_display_to(offset);
+        }
+        for step in 0..3 {
+            let size = (random.between(1, 9) as u16, random.between(1, 24) as u16);
+            // The prompt starts at or above the cursor, as a shell leaves it.
+            let (total, cursor) = plain.with_primary_screen(|engine| {
+                let history = engine.history_size();
+                let cursor = history + engine.cursor().line as usize;
+                (history + engine.screen_lines(), cursor)
+            });
+            let prompt = (random.below(4) == 0).then(|| PromptAnchor {
+                absolute_line: cursor - random.below(cursor.min(2) + 1),
+                column: random.below(plain.columns()),
+            });
+            let points: Vec<_> = (0..random.between(1, 5))
+                .map(|_| point(random.below(total + 3), random.below(26) as u16))
+                .collect();
+            let context = format!(
+                "seed {seed}, step {step}: {rows}x{cols}, {scrollback} lines, {input:?} \
+                 to {size:?}, {prompt:?}, {points:?}"
+            );
+            let without = resize(&mut plain, size, prompt, None);
+            let with = resize(&mut tracked, size, prompt, Some(&points));
+            assert_eq!(with.evicted, without.evicted, "{context}");
+            assert_eq!(with.prompt, without.prompt, "{context}");
+            assert_eq!(state(&mut tracked), state(&mut plain), "{context}");
+            let end =
+                plain.with_primary_screen(|engine| engine.history_size() + engine.screen_lines());
+            for &(line, column) in with.relocated.iter().flatten().flatten() {
+                assert!(
+                    line < end && column < size.1,
+                    "{context}: {:?} {end}",
+                    with.relocated
+                );
+                landed += 1;
+            }
+        }
+    }
+    assert!(landed > 5000, "too few points survived: {landed}");
+}

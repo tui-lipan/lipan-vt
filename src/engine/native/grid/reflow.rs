@@ -403,12 +403,14 @@ impl Reflow<'_> {
                         column: x.min(self.cols - 1),
                     })
                 }
-                Target::Image(i) => {
-                    if let Some(images) = &mut self.images {
-                        images[i] = Some((y, x.min(self.cols - 1) as u16));
-                    }
-                }
+                Target::Image(i) => self.land(i, y, x),
             }
+        }
+    }
+
+    fn land(&mut self, image: usize, y: usize, x: usize) {
+        if let Some(images) = &mut self.images {
+            images[image] = Some((y, x.min(self.cols - 1) as u16));
         }
     }
 
@@ -927,11 +929,14 @@ impl Reflow<'_> {
         }
         self.pending.drain_cells(&mut self.current);
 
-        // Preserve addressed whitespace through cursor and image positions.
+        // Preserve addressed whitespace through the cursor and the prompt.
         // An insertion point at the right edge can remain pending wrap.
+        // Images only follow the text and must not add columns to it.
         let mut len = if row.wrapped { width } else { used };
         for &(_, col, target) in self.marks.iter().rev().take_while(|p| p.0 == index) {
-            len = len.max(col + usize::from(matches!(target, Target::Image(_))));
+            if !matches!(target, Target::Image(_)) {
+                len = len.max(col);
+            }
         }
         let decoded = row.decode(len, self.dictionary);
         for (x, mut cell) in decoded.cells.into_iter().enumerate() {
@@ -960,6 +965,14 @@ impl Reflow<'_> {
         }
         if marked {
             self.position(index, len);
+            // Only images are left here, beside the text. They keep their
+            // distance to it as far as the right margin allows.
+            while let Some(&(y, x, Target::Image(i))) = self.marks.last()
+                && y == index
+            {
+                self.marks.pop();
+                self.land(i, self.next_row(), self.current.len() + (x - len));
+            }
         }
         if !row.wrapped {
             self.flush(false);
@@ -1124,8 +1137,13 @@ impl Grid {
         // An empty tail can absorb new soft wraps. Decide how much of
         // it to keep before pushing those rows into the bounded queue,
         // where they could permanently evict the row under the cursor.
-        // Preserve addressed blanks, styles and empty continuations.
-        let last_mark = flow.marks.first().map_or(cursor, |mark| mark.0);
+        // Preserve addressed blanks, styles and empty continuations. An
+        // image on an empty row does not keep it.
+        let last_mark = flow
+            .marks
+            .iter()
+            .find(|mark| !matches!(mark.2, Target::Image(_)))
+            .map_or(cursor, |mark| mark.0);
         let mut keep = self.rows;
         while cols < old_width && history + keep - 1 > last_mark {
             let last = &self.live[keep - 1];
@@ -1155,11 +1173,21 @@ impl Grid {
             .prompt
             .as_ref()
             .map_or(flow.cursor.0, |mark| mark.absolute_line + distance);
-        let room = (cursor_row + self.rows).saturating_sub(flow.next_row());
+        let end = flow.next_row();
+        let room = (cursor_row + self.rows).saturating_sub(end);
         for _ in 0..room.min(self.rows - keep) {
             flow.push(Saved::default());
         }
         let total = flow.next_row();
+        // What is left of the empty tail still carries the images on it.
+        while let Some((y, x, target)) = flow.marks.pop() {
+            if let Target::Image(i) = target
+                && let Some(below) = y.checked_sub(history + keep)
+                && end + below < total
+            {
+                flow.land(i, end + below, x);
+            }
+        }
         let base = total.saturating_sub(self.rows);
         let top = flow.top.max(flow.evicted);
         if self.offset != 0 {

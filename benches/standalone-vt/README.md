@@ -204,6 +204,13 @@ Thirteen ingestion cases exclude one engine. The raw times remain visible.
 | Three `sync` or `raw` cases | Ghostty | Erasing the display leaves zero history rows here, versus 2,000 on the others |
 | Two `em` cases | Ghostty | Regional indicators occupy two cells each in legacy mode, versus one on the others |
 
+The same difference explains the emoji row in Rozi's pane replay. At 45 columns
+without mode 2027, `🇵🇱` takes two columns in lipan-vt and four in Ghostty.
+lipan-vt fits `heart` and its trailing space, then wraps `❤️`. Ghostty wraps
+before the `t`. With mode 2027 both engines use 43 columns and do not wrap.
+The [lipan-vt](crates/bench-lipan/src/main.rs) and [Ghostty](crates/bench-ghostty/src/main.rs)
+adapter tests check both results.
+
 ## Other measurements
 
 ### Recorded applications

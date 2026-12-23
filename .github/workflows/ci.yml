@@ -16,11 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners are scarce and nothing here is specific to an OS, so
-        # pull requests do not wait for one. Runs on main and tags still do.
-        os: ${{ fromJSON(github.event_name == 'pull_request'
-          && '["ubuntu-latest", "windows-latest"]'
-          || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # macOS has a workflow of its own, so nothing waits for its runners.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

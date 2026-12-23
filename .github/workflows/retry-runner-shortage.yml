@@ -1,13 +1,11 @@
 name: Retry runner shortages
-# GitHub cancels a job that waits too long for a hosted runner. That fails a
-# run on main, or a release, for nothing in the change. Rerun the failed jobs
-# if every failure in the run has this cause, up to five attempts in all.
-# Pull requests are left out: rerunning an old commit there would cancel the
-# run of a newer one.
+# GitHub cancels a job that waits too long for a hosted runner, which happens
+# to macOS jobs. Rerun the failed jobs if every failure in the run has this
+# cause, up to five attempts in all.
 # `workflow_run` uses this file from main and never runs the checked code.
 on:
   workflow_run:
-    workflows: [CI, Release]
+    workflows: [macOS]
     types: [completed]
 permissions:
   actions: write

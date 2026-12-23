@@ -77,24 +77,59 @@ fn text(engine: &NativeEngine) -> Vec<String> {
 fn a_point_after_the_text_does_not_add_a_row() {
     // The text fills three rows exactly. A fourth one would push out the first.
     let input = "x".repeat(18) + "\x1b[1;1H";
-    for column in [18, 19] {
+    // There is no cell left beside it, so the points are past the margin.
+    for (column, landed) in [(18, 6), (19, 7)] {
         let mut engine = engine(3, 20, 0, &input);
         let out = resize(&mut engine, (3, 6), None, Some(&[point(0, column)]));
         assert_eq!(out.evicted, 0);
         assert_eq!(text(&engine), ["xxxxxx"; 3]);
-        assert_eq!(out.relocated, Some(vec![Some((2, 5))]));
+        assert_eq!(out.relocated, Some(vec![Some((2, landed))]));
     }
 }
 
 #[test]
 fn a_point_beside_the_text_keeps_its_place_on_the_line() {
-    // Columns count on from the end of the text, up to the right margin.
-    for (column, expected) in [(12, (1, 2)), (14, (1, 4)), (30, (1, 9))] {
+    // Columns count on from the end of the text, past the right margin if need be.
+    for (column, expected) in [(12, (1, 2)), (14, (1, 4)), (30, (1, 20))] {
         let mut engine = engine(4, 40, 10, "0123456789ab\r\nnext");
         let out = resize(&mut engine, (4, 10), None, Some(&[point(0, column)]));
         assert_eq!(out.relocated, Some(vec![Some(expected)]), "{column}");
         assert_eq!(text(&engine), ["0123456789", "ab", "next", "", ""]);
     }
+}
+
+#[test]
+fn a_point_past_the_margin_returns_when_the_screen_widens() {
+    // One point is right after the text and one further away. The wide
+    // characters leave a blank at the margin of an odd width.
+    for text in ["x".repeat(50), format!("a{}b", "漢".repeat(24))] {
+        for widths in [
+            &[25, 60][..],
+            &[10, 7, 60],
+            &[49, 25, 2, 33, 60],
+            &[90, 25, 60],
+        ] {
+            let mut engine = engine(8, 60, 200, &format!("{text}\r\nnext"));
+            let start = [point(0, 0), point(0, 49), point(0, 50), point(0, 55)];
+            let mut points = start.to_vec();
+            for &cols in widths {
+                let out = resize(&mut engine, (8, cols), None, Some(&points));
+                for (point, landed) in points.iter_mut().zip(out.relocated.into_iter().flatten()) {
+                    (point.absolute_line, point.column) = landed.expect("history has room");
+                }
+            }
+            assert_eq!(points, start, "{widths:?}");
+        }
+    }
+}
+
+#[test]
+fn a_point_past_the_margin_of_a_wrapped_row_stays_on_that_row() {
+    // The line went on after the host noted the point, so it counts as the last cell.
+    let mut engine = engine(4, 10, 10, &"0123456789".repeat(2));
+    let points = [point(0, 10), point(0, 30)];
+    let out = resize(&mut engine, (4, 20), None, Some(&points));
+    assert_eq!(out.relocated, Some(vec![Some((0, 9)); 2]));
 }
 
 #[test]
@@ -110,7 +145,7 @@ fn points_on_blank_rows_do_not_hold_on_to_them() {
         ["xxxxxxxxxx", "xxxxxxxxxx", "xxxxxxxxxx", "", ""]
     );
     // The rows that are left follow the text. The others went off the bottom.
-    let expected = vec![Some((3, 3)), Some((4, 9)), None, None];
+    let expected = vec![Some((3, 3)), Some((4, 25)), None, None];
     assert_eq!(out.relocated, Some(expected));
 }
 
@@ -239,7 +274,7 @@ fn points_never_change_what_a_resize_keeps() {
                 column: random.below(plain.columns() + 2),
             });
             let points: Vec<_> = (0..random.between(1, 5))
-                .map(|_| point(random.below(total + 3), random.below(26) as u16))
+                .map(|_| point(random.below(total + 3), random.below(40) as u16))
                 .collect();
             let context = format!(
                 "seed {seed}, step {step}: {rows}x{cols}, {scrollback} lines, {input:?} \
@@ -253,9 +288,12 @@ fn points_never_change_what_a_resize_keeps() {
             let end =
                 plain.with_primary_screen(|engine| engine.history_size() + engine.screen_lines());
             for &(line, column) in with.relocated.iter().flatten().flatten() {
+                // Only the end of a line can have a point past the margin.
+                let wraps = plain.with_primary_screen(|e| line < end && e.row(line).wrapped());
+                let past = column >= size.1;
                 assert!(
-                    line < end && column < size.1,
-                    "{context}: {:?} {end}",
+                    line < end && !(past && wraps),
+                    "{context}: {:?}",
                     with.relocated
                 );
                 landed += 1;

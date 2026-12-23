@@ -843,6 +843,7 @@ impl State {
             }
             3 => {
                 self.step.evicted += grid.clear_history();
+                self.screen.saved.row.retain(0);
                 if !self.flags.contains(ModeFlags::ALT_SCREEN) {
                     self.history_clear_epoch = self.history_clear_epoch.wrapping_add(1);
                 }

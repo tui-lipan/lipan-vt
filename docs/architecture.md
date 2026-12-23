@@ -49,7 +49,15 @@ history while the cursor row stays on screen. Rows without text are dropped
 first, even if colored, because `CSI J` fills the screen below a prompt with them.
 kitty, Ghostty, foot and WezTerm also keep this text. xterm, VTE, Alacritty and
 tmux drop it. The saved cursor moves with its text because inline menus
-redraw from DECRC. The [height tests](../tests/height_resize.rs) cover both screens.
+redraw from DECRC. It forgets rows that have left history.
+
+This has a cost. A program whose first line scrolls into history can no longer
+reach it. A multi-line prompt with the cursor in the middle then leaves a
+copy of that line when it redraws, if the screen is shorter than the prompt.
+Hosts avoid this by passing a `PromptAnchor`. Full-screen programs on the
+primary screen can leave parts of old frames in history.
+
+The [height tests](../tests/height_resize.rs) cover both screens.
 
 The pinned reference drops the text. [Qualification](../qualification/) applies
 this rule to it as a declared patch and compares everything else unchanged.

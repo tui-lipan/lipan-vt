@@ -185,7 +185,8 @@ impl Cached {
 }
 
 /// Row of a saved cursor. `above` counts how far its text has moved into
-/// history, so growing the screen again finds the same text.
+/// history, so growing the screen again finds the same text. It never exceeds
+/// the retained history. Text that has left history cannot come back.
 #[derive(Clone, Copy, Default)]
 pub(super) struct SavedRow {
     pub(super) y: usize,
@@ -205,6 +206,10 @@ impl SavedRow {
     fn pull(&mut self, count: usize) {
         self.y += count.saturating_sub(self.above);
         self.above = self.above.saturating_sub(count);
+    }
+
+    pub(super) fn retain(&mut self, history: usize) {
+        self.above = self.above.min(history);
     }
 }
 
@@ -258,13 +263,17 @@ impl Line {
         &mut self.cells
     }
 
-    /// Whether any cell shows a character. Colored blanks alone do not count.
+    /// Whether any cell shows a character, including a combining mark on a
+    /// space. Colored blanks alone do not count.
     fn has_text(&self) -> bool {
         match &self.cached {
             Some(record) if record.deferred.is_some() => {
                 record.text.bytes().iter().any(|&b| b != b' ')
             }
-            _ => self.cells.iter().any(|cell| cell.c != ' '),
+            _ => self
+                .cells
+                .iter()
+                .any(|cell| cell.c != ' ' || !cell.combining().is_empty()),
         }
     }
 
@@ -1868,6 +1877,9 @@ impl Grid {
                 self.x = self.x.min(cols - 1);
             }
             self.cols = cols;
+        }
+        if !alternate {
+            saved.retain(self.history.len());
         }
         ResizeOutcome {
             evicted,

@@ -7,7 +7,15 @@ other behavior is still compared with the pinned revision as it was.
 
 --- a/crates/lipan-vt/src/engine/native/edit.rs
 +++ b/crates/lipan-vt/src/engine/native/edit.rs
-@@ -797,7 +797,7 @@
+@@ -781,6 +781,7 @@
+             }
+             3 => {
+                 self.step.evicted += grid.clear_history();
++                self.screen.saved.y = self.screen.saved.y.max(0);
+                 if !self.flags.contains(ModeFlags::ALT_SCREEN) {
+                     self.history_clear_epoch = self.history_clear_epoch.wrapping_add(1);
+                 }
+@@ -797,7 +798,7 @@
      pub(super) fn restore(&mut self) {
          let s = &mut self.screen;
          s.grid.x = s.saved.x.min(s.grid.cols - 1);
@@ -42,7 +50,7 @@ other behavior is still compared with the pinned revision as it was.
          if rows > self.rows {
              let pull = (rows - self.rows).min(self.history.len());
              for old in self.history.drain(self.history.len() - pull..).rev() {
-@@ -1613,10 +1616,21 @@
+@@ -1613,10 +1616,26 @@
              }
              self.prefix.len = self.prefix.len.min(self.history.len());
              self.y += pull;
@@ -54,7 +62,12 @@ other behavior is still compared with the pinned revision as it was.
 +            let mut scroll = (self.y + 1).saturating_sub(rows);
 +            if !alternate {
 +                let mut occupied = self.rows;
-+                while occupied > 0 && self.live[occupied - 1].edit().iter().all(|c| c.c == ' ') {
++                while occupied > 0
++                    && self.live[occupied - 1]
++                        .edit()
++                        .iter()
++                        .all(|c| c.c == ' ' && c.combining().is_empty())
++                {
 +                    occupied -= 1;
 +                }
 +                while scroll < self.y && occupied - scroll.min(occupied) > rows {
@@ -94,17 +107,19 @@ other behavior is still compared with the pinned revision as it was.
              cols: self.grid.cols,
              wrapped: self.grid.pending_wrap,
              pen: self.pen.clone(),
-@@ -897,6 +897,9 @@
+@@ -897,6 +897,11 @@
              (&mut s.screen, &mut s.other)
          };
          let mut out = primary.grid.resize(&request, false);
 +        if primary.saved.cols != 0 {
-+            primary.saved.y += primary.grid.shift;
++            // Rows that have left history cannot come back.
++            let oldest = -(primary.grid.history_size() as isize);
++            primary.saved.y = (primary.saved.y + primary.grid.shift).max(oldest);
 +        }
          // A resize commits a provisional scroll without another feed.
          out.evicted += std::mem::take(&mut s.step.evicted);
          alt.grid.resize(&request, true);
-@@ -1022,7 +1025,7 @@
+@@ -1022,7 +1027,7 @@
          let saved = &self.state.screen.saved;
          (saved.cols != 0).then(|| ReplayPosition {
              point: GridPoint {

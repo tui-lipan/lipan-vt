@@ -159,6 +159,41 @@ fn a_saved_cursor_stays_on_its_text() {
 }
 
 #[test]
+fn a_saved_cursor_forgets_rows_that_left_history() {
+    // The saved row scrolls off a short history while the screen is small.
+    let mut evicted = Terminal::new(10, 20, 2);
+    evicted.feed(format!("top\x1b7\r\n{}", numbered(9)).as_bytes());
+    evicted.resize(4, 20);
+    evicted.resize(6, 20);
+    // The same rows disappear when a program erases the scrollback.
+    let mut erased = Terminal::new(10, 20, 100);
+    erased.feed(format!("top\x1b7\r\n{}", numbered(9)).as_bytes());
+    erased.resize(6, 20);
+    erased.feed(b"\x1b[3J");
+    for mut term in [evicted, erased] {
+        assert_eq!(term.history_size(), 0);
+        // The position is now the top row. Rows pulled back above it push it down.
+        let top = term.text().lines().next().unwrap().to_owned();
+        term.feed(b"\x1b[6;1H\r\nnew-1\r\nnew-2\x1b[H");
+        assert_eq!(term.history_size(), 2);
+        term.resize(8, 20);
+        assert!(term.text().starts_with(&top));
+        term.feed(b"\x1b8");
+        assert_eq!(at(&term).0, 2);
+    }
+}
+
+#[test]
+fn a_combining_mark_on_a_space_counts_as_text() {
+    let input = numbered(3) + "\r\n \u{301}\x1b[2;1H";
+    each_feed(4, 100, &input, |mut term| {
+        term.resize(3, 20);
+        assert_eq!(term.history_size(), 1);
+        assert_eq!(term.text(), rows(1..=3) + "\n \u{301}");
+    });
+}
+
+#[test]
 fn an_inline_picker_redraws_over_itself_after_a_resize() {
     // The movements fzf --height --layout=reverse makes. The cursor rests on
     // the query above the list and every move is relative to it.

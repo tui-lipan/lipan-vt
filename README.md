@@ -39,9 +39,10 @@ rows with newlines, including soft wraps and trailing empty rows.
 `resize()` rewraps the primary screen and its history to the new width. When
 the primary screen gets shorter, rows without text below the last text go first.
 Rows then move from the top into history until the text fits or the cursor
-reaches the top row. Only text that still does not fit below the cursor is
-dropped. Growing the screen brings rows back from history. The saved cursor
-(DECSC) moves with its text. The alternate screen has no history, so it is cropped
+reaches the top row. Text that still does not fit below the cursor is dropped.
+This happens at the old width, before a wider screen joins wrapped rows.
+Growing the screen brings rows back from history. On a height change the
+saved cursor (DECSC) moves with its text. The alternate screen has no history, so it is cropped
 from the bottom up to the cursor row, then from the top.
 
 Use `feed_with` for interactive programs and queue replies back to the

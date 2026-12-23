@@ -2,7 +2,7 @@
 
 ## Height changes after 0.3.0
 
-We resized programs in private Rozi panes on published 0.3.0 and on e6697d0,
+We resized programs in private Rozi panes on published 0.3.0 and on e96b775,
 which has the current [height rules](architecture.md#height-changes). Both used
 Rozi and Rozi Desktop at a2d4dad7 with tui-lipan 0.59.0. Each candidate lockfile
 resolved the local crate.

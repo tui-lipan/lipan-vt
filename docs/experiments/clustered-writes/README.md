@@ -29,38 +29,40 @@ variation selector. Every 31st write is CRLF. Each other write contains
 one complete cluster. The per-call timer pass and grid conversion are
 outside the batch timer. This measures neither a PTY nor tail latency.
 
-## Second processor
+## Other processors
 
 Hosted runs on 23 December 2026 repeated the comparison and added a
 fragmented case. The first ran on an [EPYC 9V45](epyc-9v45/), which shares
 the Zen 5 generation with the Ryzen. We reran the same commit once to sample
 an older generation and got an [EPYC 7763](epyc-7763/), which is Zen 3.
-Both runs are kept. Each cell is the median of 200 within-pair changes, with the
+A later run to test script changes landed on an [Intel Xeon 6975P-C](xeon-6975p/).
+It measured the same engine sources. All three runs are kept. Each cell is the median of 200 within-pair changes, with the
 number of slower pairs. The linked directories hold medians and raw samples.
 
-| Released adapters, 0.2.0 → 0.2.1 | EPYC 7763 | EPYC 9V45 |
-| --- | ---: | ---: |
-| Emoji, one cluster per write | +6.18 ns, +3.66% (141) | +3.11 ns, +3.73% (174) |
-| Emoji, fragmented, per read | +6.70 ns, +6.67% (194) | +5.15 ns, +9.92% (197) |
-| ASCII, one byte | −9.69 ns, −31.33% (0) | −4.74 ns, −28.89% (3) |
-| Han, three bytes | −9.90 ns, −25.37% (5) | −3.50 ns, −16.69% (7) |
+| Released adapters, 0.2.0 → 0.2.1 | EPYC 7763 | EPYC 9V45 | Xeon 6975P-C |
+| --- | ---: | ---: | ---: |
+| Emoji, one cluster per write | +6.18 ns, +3.66% (141) | +3.11 ns, +3.73% (174) | +3.89 ns, +3.72% (183) |
+| Emoji, fragmented, per read | +6.70 ns, +6.67% (194) | +5.15 ns, +9.92% (197) | +2.69 ns, +4.05% (192) |
+| ASCII, one byte | −9.69 ns, −31.33% (0) | −4.74 ns, −28.89% (3) | −4.51 ns, −25.41% (2) |
+| Han, three bytes | −9.90 ns, −25.37% (5) | −3.50 ns, −16.69% (7) | −4.48 ns, −19.75% (3) |
 
 Whole clusters on the 7763 depend on order. Whichever binary runs first in a
 pair is slower there, so the change is −0.64 ns with the baseline first and
 +15.51 ns with the candidate first. Order is balanced and the two average
 +7.44 ns, which supports the direction but not a precise size. The fragmented
-case (+6.58 and +6.75 ns) and the 9V45 show little of this effect.
+case (+6.58 and +6.75 ns) and the other two hosts show little of this effect.
 
-The loss also appears on both with the original adapter on both binaries. On the
-Ryzen that adapter made the loss larger. Here it did not, which again points to
-binary layout. The ASCII and Han gains hold. Fragmented input splits the
+The loss also appears on all three with the original adapter on both binaries.
+On the Ryzen that adapter made the loss larger. On both EPYCs it did not, and on
+the Xeon the difference was under 1 ns. This again points to binary layout. The ASCII and Han gains hold. Fragmented input splits the
 4,000 writes into 12,710 reads, so a cluster pays the cost more than once.
 
 The checkout measured after 0.2.1 has the engine source of 0.3.0. Against 0.2.1
-it leaves ASCII and Han level (at most +0.53%) and whole clusters level on the 9V45.
-On the 7763 whole clusters are faster by 2.34%, with the same order effect.
+it leaves ASCII and Han level (at most +0.53%). Whole clusters are level on the 9V45,
+1.14% faster on the Xeon and 2.34% faster on the 7763, with the same order effect.
 Fragmented clusters cost another 5.71 ns (+5.30%, 186 slower) on the 7763 and
-1.09 ns (+1.89%, 140 slower) on the 9V45. We have not isolated the cause.
+1.09 ns (+1.89%, 140 slower) on the 9V45, but 0.59 ns less (−0.83%, 65 slower) on the Xeon.
+That change depends on the processor. We have not isolated the cause.
 
 Every sample matched the published text, styled viewport and cursor. Fragmented
 input reached the same state as whole clusters. The parser stays unchanged.

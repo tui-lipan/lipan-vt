@@ -2,7 +2,7 @@
 
 The [clustered write investigation](clustered-writes/) repeats the 0.2.0 and
 0.2.1 latency comparison with two adapters and checks every wide cell.
-Hosted Zen 3 and Zen 5 runs add fragmented input and a build after 0.2.1.
+Hosted Zen 3, Zen 5 and Intel runs add fragmented input and a build after 0.2.1.
 
 The [0.2.1 qualification](release-0.2.1/) compares Ryzen and hosted EPYC,
 traces the emoji and RGB regressions and separates adapter and engine gains.

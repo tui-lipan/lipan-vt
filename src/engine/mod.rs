@@ -438,13 +438,19 @@ pub struct ResizeOutcome {
     pub evicted: usize,
     /// Where the prompt anchor landed, in pre-eviction coordinates; `None` drops it.
     pub prompt: Option<PromptAnchor>,
-    /// For each tracked point, the line and column where it landed, or `None` when it is gone or on
-    /// the alternate screen. Lines already account for `evicted`. A column can be at or above the
-    /// number of columns, see [`TrackedPoint`], so check it before indexing cells.
+    /// For each tracked point, the line and column where it landed, or `None` when it went off the
+    /// bottom or is on the alternate screen. Lines already account for `evicted`.
+    ///
+    /// A negative line fell off the top: -1 was right above the oldest retained line. Something
+    /// taller than one row that starts there can still reach into the retained lines. Rows that a
+    /// lower height pushed out before the rewrap count as they were, with their old column.
+    ///
+    /// A column can be at or above the number of columns, see [`TrackedPoint`]. Check both before
+    /// indexing cells.
     ///
     /// `None` overall when the resize rewrapped no text. Points then keep their column, and their
     /// line only shifts up by `evicted`. Rows cut off at the bottom are gone.
-    pub relocated: Option<Vec<Option<(usize, u16)>>>,
+    pub relocated: Option<Vec<Option<(i64, u16)>>>,
 }
 
 /// Absolute line of a live-screen-relative `line`, clamped at the oldest retained line.

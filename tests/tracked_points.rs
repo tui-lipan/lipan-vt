@@ -115,7 +115,9 @@ fn a_point_past_the_margin_returns_when_the_screen_widens() {
             for &cols in widths {
                 let out = resize(&mut engine, (8, cols), None, Some(&points));
                 for (point, landed) in points.iter_mut().zip(out.relocated.into_iter().flatten()) {
-                    (point.absolute_line, point.column) = landed.expect("history has room");
+                    let (line, column) = landed.expect("the row is not cut off");
+                    point.absolute_line = usize::try_from(line).expect("history has room");
+                    point.column = column;
                 }
             }
             assert_eq!(points, start, "{widths:?}");
@@ -160,6 +162,97 @@ fn points_on_rows_a_shorter_screen_cuts_off_are_gone() {
     let landed = out.relocated.expect("the line wraps");
     assert_eq!(landed[..3], [Some((0, 0)), Some((2, 0)), Some((3, 0))]);
     assert_eq!(landed[3..], [None; 5]);
+}
+
+#[test]
+fn a_point_on_an_evicted_row_reports_how_far_above_it_is() {
+    // Each line takes two rows at the new width, and four rows fit.
+    let input = format!("{0}\r\n{0}\r\n{0}\r\nend", "x".repeat(20));
+    let points = [point(0, 0), point(0, 12), point(1, 3), point(2, 15)];
+    let mut engine = engine(4, 20, 0, &input);
+    let out = resize(&mut engine, (4, 10), None, Some(&points));
+    assert_eq!(out.evicted, 3);
+    assert_eq!(
+        out.relocated,
+        Some(vec![
+            Some((-3, 0)),
+            Some((-2, 2)),
+            Some((-1, 3)),
+            Some((2, 5))
+        ])
+    );
+}
+
+#[test]
+fn rows_a_lower_height_evicts_before_the_rewrap_count_as_they_were() {
+    let input = format!("one\r\ntwo\r\n{}\r\nend", "x".repeat(20));
+    let points = [point(0, 15), point(1, 1), point(2, 12)];
+    let mut engine = engine(4, 20, 0, &input);
+    let out = resize(&mut engine, (2, 10), None, Some(&points));
+    // The lower height takes two rows, and the rewrap one more.
+    assert_eq!(
+        (out.evicted, text(&engine)),
+        (3, vec!["x".repeat(10), "end".into()])
+    );
+    assert_eq!(
+        out.relocated,
+        Some(vec![Some((-3, 15)), Some((-2, 1)), Some((0, 2))])
+    );
+}
+
+#[test]
+fn a_resize_counts_an_eviction_the_host_has_not_seen() {
+    // The emoji wraps and pushes out a row. A variation selector could still
+    // undo that, so the host hears of it with the next input or resize.
+    struct Evicted(usize);
+    impl EngineObserver for Evicted {
+        type Anchor = Never;
+        fn respond(&mut self, _: Vec<u8>) {}
+        fn grid_step(&mut self, step: GridStep) {
+            self.0 += step.evicted;
+        }
+        fn osc(&mut self, _: &[&[u8]]) {}
+        fn xtversion_query(&mut self) {}
+        fn pointer_reset(&mut self) {}
+        fn alternate_screen(&mut self, _: bool) {}
+        fn take_anchor(&mut self) -> Option<Never> {
+            None
+        }
+        fn anchor(&mut self, _: Never, _: Option<CursorAnchor>) {}
+    }
+    for (size, prompt) in [
+        ((3, 2), None),
+        ((3, 2), Some(2)),
+        ((3, 6), None),
+        ((2, 3), None),
+    ] {
+        let run = |commit: &str| {
+            let mut engine = engine(3, 4, 0, "\x1b[?2027h");
+            let mut host = Evicted(0);
+            engine.feed(
+                format!("aaaa\r\nbbbb\r\nccc⌚{commit}").as_bytes(),
+                &mut host,
+            );
+            // The host counts lines from the oldest one it knows of.
+            let line = |y: usize| y.wrapping_sub(host.0);
+            let points: Vec<_> = (0..4).map(|y| point(line(y), 1)).collect();
+            let prompt = prompt.map(|y| PromptAnchor {
+                absolute_line: line(y),
+                column: 1,
+            });
+            let out = resize(&mut engine, size, prompt, Some(&points));
+            let prompt = out.prompt.map(|p| (p.absolute_line + host.0, p.column));
+            let points = out.relocated.expect("a row rewraps");
+            (host.0, host.0 + out.evicted, prompt, points, text(&engine))
+        };
+        let (held, committed) = (run(""), run("\x1b[4h\x1b[4l"));
+        assert_eq!((held.0, committed.0), (0, 1));
+        assert_eq!((held.1, held.2), (committed.1, committed.2), "{size:?}");
+        assert_eq!(held.3[1..], committed.3[1..], "{size:?}");
+        assert_eq!(held.4, committed.4, "{size:?}");
+        // The held row is directly above the ones that the resize pushed out.
+        assert_eq!(held.3[0], Some((-(held.1 as i64), 1)), "{size:?}");
+    }
 }
 
 #[test]
@@ -211,6 +304,26 @@ impl Random {
     fn between(&mut self, low: usize, high: usize) -> usize {
         low + self.below(high - low + 1)
     }
+
+    /// Text with wide characters, blanks, colors and cursor moves.
+    fn input(&mut self, rows: usize, cols: usize) -> String {
+        let mut input = String::new();
+        for _ in 0..self.between(1, 14) {
+            match self.below(10) {
+                0..=2 => input += &"abcdefgh".repeat(5)[..self.between(1, 40)],
+                3 => input += &"漢".repeat(self.between(1, 9)),
+                4 => input += "👩🏽‍🚀e\u{301}",
+                5 | 6 => input += "\r\n",
+                7 => input += "x\x08\x1b[K",
+                8 => input += "\x1b[44m\x1b[K\x1b[m",
+                _ => {
+                    let (y, x) = (self.between(1, rows), self.between(1, cols));
+                    input += &format!("\x1b[{y};{x}H");
+                }
+            }
+        }
+        input
+    }
 }
 
 /// Everything a resize decides on the primary screen, even while it is hidden.
@@ -234,21 +347,7 @@ fn points_never_change_what_a_resize_keeps() {
     for seed in 1..=6000u64 {
         let mut random = Random(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
         let (rows, cols) = (random.between(1, 9), random.between(1, 24));
-        let mut input = String::new();
-        for _ in 0..random.between(1, 14) {
-            match random.below(10) {
-                0..=2 => input += &"abcdefgh".repeat(5)[..random.between(1, 40)],
-                3 => input += &"漢".repeat(random.between(1, 9)),
-                4 => input += "👩🏽‍🚀e\u{301}",
-                5 | 6 => input += "\r\n",
-                7 => input += "x\x08\x1b[K",
-                8 => input += "\x1b[44m\x1b[K\x1b[m",
-                _ => {
-                    let (y, x) = (random.between(1, rows), random.between(1, cols));
-                    input += &format!("\x1b[{y};{x}H");
-                }
-            }
-        }
+        let input = random.input(rows, cols);
         let scrollback = [0, 2, 40][random.below(3)];
         let build = || engine(rows as u16, cols as u16, scrollback, &input);
         let (mut plain, mut tracked) = (build(), build());
@@ -288,6 +387,9 @@ fn points_never_change_what_a_resize_keeps() {
             let end =
                 plain.with_primary_screen(|engine| engine.history_size() + engine.screen_lines());
             for &(line, column) in with.relocated.iter().flatten().flatten() {
+                let Ok(line) = usize::try_from(line) else {
+                    continue;
+                };
                 // Only the end of a line can have a point past the margin.
                 let wraps = plain.with_primary_screen(|e| line < end && e.row(line).wrapped());
                 let past = column >= size.1;
@@ -301,4 +403,40 @@ fn points_never_change_what_a_resize_keeps() {
         }
     }
     assert!(landed > 5000, "too few points survived: {landed}");
+}
+
+#[test]
+fn an_evicted_point_lands_where_it_would_with_more_history() {
+    let mut above = 0;
+    for seed in 1..=6000u64 {
+        let mut random = Random(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let (rows, cols) = (random.between(1, 9), random.between(1, 24));
+        let input = random.input(rows, cols);
+        let build = |scrollback| engine(rows as u16, cols as u16, scrollback, &input);
+        let mut ample = build(500);
+        let total = ample.history_size() + rows;
+        // Room for the text as it is, but not always for what a rewrap makes of it.
+        let mut short = build(ample.history_size() + random.below(3));
+        // A height that takes rows before the rewrap is a case of its own.
+        let columns = random.between(1, 24);
+        let low = if columns > cols { 1 } else { rows };
+        let size = (random.between(low, 9) as u16, columns as u16);
+        let points: Vec<_> = (0..5)
+            .map(|_| point(random.below(total + 2), random.below(40) as u16))
+            .collect();
+        let context = format!("seed {seed}: {rows}x{cols}, {input:?} to {size:?}, {points:?}");
+        let expected = resize(&mut ample, size, None, Some(&points));
+        let out = resize(&mut short, size, None, Some(&points));
+        assert_eq!(expected.evicted, 0, "{context}");
+        let shifted = expected.relocated.map(|mut points| {
+            for (line, _) in points.iter_mut().flatten() {
+                *line -= out.evicted as i64;
+            }
+            points
+        });
+        assert_eq!(out.relocated, shifted, "{context}");
+        let landed = out.relocated.iter().flatten().flatten();
+        above += landed.filter(|(line, _)| *line < 0).count();
+    }
+    assert!(above > 500, "too few points were evicted: {above}");
 }

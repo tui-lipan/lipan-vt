@@ -253,7 +253,7 @@ struct Reflow<'a> {
     marks: Vec<(usize, usize, Target)>,
     cursor: (usize, usize),
     prompt: Option<PromptAnchor>,
-    images: Option<Vec<Option<(usize, u16)>>>,
+    images: Option<Vec<Option<(i64, u16)>>>,
     viewport: usize,
     top: usize,
     trace: Option<Trace>,
@@ -412,7 +412,7 @@ impl Reflow<'_> {
             }
             Target::Image(i) => {
                 if let Some(images) = &mut self.images {
-                    images[i] = Some((y, u16::try_from(x).unwrap_or(u16::MAX)));
+                    images[i] = Some((y as i64, u16::try_from(x).unwrap_or(u16::MAX)));
                 }
             }
         }
@@ -1070,11 +1070,17 @@ impl Grid {
         {
             marks.push((y, mark.column.min(self.cols), Target::Prompt));
         }
-        if let Some(points) = request.track {
+        let mut images = request.track.map(|p| vec![None; p.len()]);
+        if let (Some(points), Some(images)) = (request.track, &mut images) {
             for (i, p) in points.iter().enumerate() {
-                if !p.alt_screen
-                    && let Some(y) = p.absolute_line.checked_sub(removed)
-                {
+                if p.alt_screen {
+                    continue;
+                }
+                if p.absolute_line < removed {
+                    // The height change took this row before the rewrap.
+                    images[i] = Some((p.absolute_line as i64 - removed as i64, p.column));
+                } else {
+                    let y = p.absolute_line - removed;
                     let mut x = usize::from(p.column);
                     // Past the margin of a wrapped row is the line's next row.
                     if x >= self.cols && y < self.history.len() + self.rows && self.wrapped(y) {
@@ -1129,7 +1135,7 @@ impl Grid {
             marks,
             cursor: (0, 0),
             prompt: None,
-            images: request.track.map(|p| vec![None; p.len()]),
+            images,
             viewport: history - self.offset,
             // A viewport in the preserved prefix never goes through append.
             top: history - self.offset,
@@ -1220,10 +1226,8 @@ impl Grid {
             self.x = flow.cursor.1.min(cols - 1);
             self.pending_wrap = flow.cursor.1 == cols;
         }
-        if let Some(images) = &mut flow.images {
-            for point in images {
-                *point = point.and_then(|(y, x)| Some((y.checked_sub(flow.evicted)?, x)));
-            }
+        for (y, _) in flow.images.iter_mut().flatten().flatten() {
+            *y -= flow.evicted as i64;
         }
         let outcome = ResizeOutcome {
             evicted: flow.evicted,

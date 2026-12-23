@@ -850,6 +850,27 @@ impl NativeEngine {
     pub fn resize(&mut self, request: ResizeRequest<'_>) -> ResizeOutcome {
         let s = &mut self.state;
         s.width_recovery = None;
+        // A resize commits a provisional scroll without another feed. The host
+        // has not heard of it, so its lines still count the row that left.
+        let held = std::mem::take(&mut s.step.evicted);
+        let mut current = Vec::new();
+        let track = request.track;
+        let mut request = ResizeRequest { ..request };
+        if held != 0 {
+            request.prompt = request.prompt.and_then(|mut prompt| {
+                prompt.absolute_line = prompt.absolute_line.checked_sub(held)?;
+                Some(prompt)
+            });
+            if let Some(points) = track {
+                current.extend_from_slice(points);
+                for point in current.iter_mut().filter(|p| !p.alt_screen) {
+                    // The held rows get their place below.
+                    point.absolute_line =
+                        point.absolute_line.checked_sub(held).unwrap_or(usize::MAX);
+                }
+                request.track = Some(&current);
+            }
+        }
         let (primary, alt) = if s.alt() {
             (&mut s.other, &mut s.screen)
         } else {
@@ -861,8 +882,20 @@ impl NativeEngine {
         if primary.saved.cols != 0 {
             primary.saved.row = row;
         }
-        // A resize commits a provisional scroll without another feed.
-        out.evicted += std::mem::take(&mut s.step.evicted);
+        if held != 0 {
+            if let (Some(points), Some(landed)) = (track, &mut out.relocated) {
+                for (point, landed) in points.iter().zip(landed) {
+                    if !point.alt_screen && point.absolute_line < held {
+                        let above = (held - point.absolute_line + out.evicted) as i64;
+                        *landed = Some((-above, point.column));
+                    }
+                }
+            }
+            if let Some(prompt) = &mut out.prompt {
+                prompt.absolute_line += held;
+            }
+            out.evicted += held;
+        }
         alt.grid.resize(&request, true, &mut alt.saved.row);
         let (rows, cols) = (usize::from(request.rows), usize::from(request.cols));
         if s.alt_saved_primary {

@@ -1,0 +1,115 @@
+Intended difference from the pinned reference: height changes.
+
+A shorter primary screen moves rows into history to keep text below the
+cursor, and the saved cursor moves with its text. See docs/architecture.md.
+This is a separate implementation of that rule for the reference. Every
+other behavior is still compared with the pinned revision as it was.
+
+--- a/crates/lipan-vt/src/engine/native/edit.rs
++++ b/crates/lipan-vt/src/engine/native/edit.rs
+@@ -797,7 +797,7 @@
+     pub(super) fn restore(&mut self) {
+         let s = &mut self.screen;
+         s.grid.x = s.saved.x.min(s.grid.cols - 1);
+-        s.grid.y = s.saved.y.min(s.grid.rows - 1);
++        s.grid.y = (s.saved.y.max(0) as usize).min(s.grid.rows - 1);
+         s.grid.pending_wrap = s.saved.pending_wrap(s.grid.cols);
+         s.pen = s.saved.pen.clone();
+         s.charset = s.saved.charset;
+--- a/crates/lipan-vt/src/engine/native/grid.rs
++++ b/crates/lipan-vt/src/engine/native/grid.rs
+@@ -14,6 +14,7 @@
+ pub(super) mod snapshot;
+ 
+ pub(super) struct Grid {
++    pub(super) shift: isize,
+     pub(super) rows: usize,
+     pub(super) cols: usize,
+     pub(super) x: usize,
+@@ -937,6 +938,7 @@
+         let rows = rows.max(1);
+         let cols = cols.max(1);
+         Self {
++            shift: 0,
+             rows,
+             cols,
+             x: 0,
+@@ -1605,6 +1607,7 @@
+             self.pending_wrap = false;
+         }
+         let mut evicted = 0;
++        self.shift = 0;
+         if rows > self.rows {
+             let pull = (rows - self.rows).min(self.history.len());
+             for old in self.history.drain(self.history.len() - pull..).rev() {
+@@ -1613,10 +1616,21 @@
+             }
+             self.prefix.len = self.prefix.len.min(self.history.len());
+             self.y += pull;
++            self.shift = pull as isize;
+             self.offset = self.offset.saturating_sub(pull);
+             self.live.resize_with(rows, || Line::new(self.cols));
+         } else if rows < self.rows {
+-            let scroll = (self.y + 1).saturating_sub(rows);
++            let mut scroll = (self.y + 1).saturating_sub(rows);
++            if !alternate {
++                let mut occupied = self.rows;
++                while occupied > 0 && self.live[occupied - 1].edit().iter().all(|c| c.c == ' ') {
++                    occupied -= 1;
++                }
++                while scroll < self.y && occupied - scroll.min(occupied) > rows {
++                    scroll += 1;
++                }
++            }
++            self.shift = -(scroll as isize);
+             evicted = self.scroll_up(0, self.rows, scroll, &Cell::default());
+             self.y -= scroll;
+             self.live.truncate(rows);
+--- a/crates/lipan-vt/src/engine/native.rs
++++ b/crates/lipan-vt/src/engine/native.rs
+@@ -163,7 +163,7 @@
+ #[derive(Clone, Default)]
+ struct SavedCursor {
+     x: usize,
+-    y: usize,
++    y: isize,
+     cols: usize,
+     wrapped: bool,
+     pen: Cell,
+@@ -185,7 +185,7 @@
+         }
+         self.wrapped = self.pending_wrap(cols);
+         self.x = self.x.min(cols - 1);
+-        self.y = self.y.min(rows - 1);
++        self.y = self.y.min(rows as isize - 1);
+         self.cols = cols;
+     }
+ }
+@@ -216,7 +216,7 @@
+     fn save(&mut self) {
+         self.saved = SavedCursor {
+             x: self.grid.x,
+-            y: self.grid.y,
++            y: self.grid.y as isize,
+             cols: self.grid.cols,
+             wrapped: self.grid.pending_wrap,
+             pen: self.pen.clone(),
+@@ -897,6 +897,9 @@
+             (&mut s.screen, &mut s.other)
+         };
+         let mut out = primary.grid.resize(&request, false);
++        if primary.saved.cols != 0 {
++            primary.saved.y += primary.grid.shift;
++        }
+         // A resize commits a provisional scroll without another feed.
+         out.evicted += std::mem::take(&mut s.step.evicted);
+         alt.grid.resize(&request, true);
+@@ -1022,7 +1025,7 @@
+         let saved = &self.state.screen.saved;
+         (saved.cols != 0).then(|| ReplayPosition {
+             point: GridPoint {
+-                line: saved.y as i32,
++                line: saved.y.max(0) as i32,
+                 column: saved.x,
+             },
+             pen: saved.pen.cursor_pen(),

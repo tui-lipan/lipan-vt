@@ -36,6 +36,14 @@ rows with newlines, including soft wraps and trailing empty rows.
 `row()` exposes the wrap bit and all columns, including wide spacers.
 `set_grapheme_clustering(true)` enables DEC mode 2027 by default.
 
+`resize()` rewraps the primary screen and its history to the new width. When
+the primary screen gets shorter, rows without text below the last text go first.
+Rows then move from the top into history until the text fits or the cursor
+reaches the top row. Only text that still does not fit below the cursor is
+dropped. Growing the screen brings rows back from history. The saved cursor
+(DECSC) moves with its text. The alternate screen has no history, so it is cropped
+from the bottom up to the cursor row, then from the top.
+
 Use `feed_with` for interactive programs and queue replies back to the
 child process. `feed` discards replies. Handle any pending OSC 52 writes
 with `drain_clipboard_events` after each batch. The queue retains the first
@@ -56,6 +64,15 @@ Use `Terminal` for direct emulation. Hosts that need shell integration or
 ordered grid notifications can feed bytes to [`integration::NativeEngine`]
 with an [`integration::EngineObserver`]. The parser dispatches events in
 stream order, including across reads that split an escape sequence.
+
+### Upgrading from 0.3.0
+
+The API is unchanged. Making the primary screen shorter now keeps text below
+the cursor by moving rows from the top into history. 0.3.0 dropped that text.
+After such a resize `history_size()` can be larger and the cursor row smaller
+than before. Read both again after every resize. The DECSC position now follows
+rows into and out of history. Hosts that placed the cursor on the last row
+before a resize to protect the text below it no longer need to.
 
 ### Upgrading from 0.2
 

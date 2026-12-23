@@ -167,7 +167,7 @@ mod style;
 #[derive(Clone, Default)]
 struct SavedCursor {
     x: usize,
-    y: usize,
+    row: grid::SavedRow,
     cols: usize,
     wrapped: bool,
     pen: Cell,
@@ -189,7 +189,7 @@ impl SavedCursor {
         }
         self.wrapped = self.pending_wrap(cols);
         self.x = self.x.min(cols - 1);
-        self.y = self.y.min(rows - 1);
+        self.row.y = self.row.y.min(rows - 1);
         self.cols = cols;
     }
 }
@@ -220,7 +220,7 @@ impl Screen {
     fn save(&mut self) {
         self.saved = SavedCursor {
             x: self.grid.x,
-            y: self.grid.y,
+            row: grid::SavedRow::new(self.grid.y),
             cols: self.grid.cols,
             wrapped: self.grid.pending_wrap,
             pen: self.pen.clone(),
@@ -855,10 +855,15 @@ impl NativeEngine {
         } else {
             (&mut s.screen, &mut s.other)
         };
-        let mut out = primary.grid.resize(&request, false);
+        // DECRC without a DECSC goes home, so an unset position must not move.
+        let mut row = primary.saved.row;
+        let mut out = primary.grid.resize(&request, false, &mut row);
+        if primary.saved.cols != 0 {
+            primary.saved.row = row;
+        }
         // A resize commits a provisional scroll without another feed.
         out.evicted += std::mem::take(&mut s.step.evicted);
-        alt.grid.resize(&request, true);
+        alt.grid.resize(&request, true, &mut alt.saved.row);
         let (rows, cols) = (usize::from(request.rows), usize::from(request.cols));
         if s.alt_saved_primary {
             // DECSET 1049 saved the hidden primary cursor, which only a
@@ -1004,7 +1009,7 @@ impl NativeEngine {
         let saved = &self.state.screen.saved;
         (saved.cols != 0).then(|| ReplayPosition {
             point: GridPoint {
-                line: saved.y as i32,
+                line: saved.row.y as i32,
                 column: saved.x,
             },
             pen: saved.pen.cursor_pen(),

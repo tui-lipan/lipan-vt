@@ -72,6 +72,10 @@ impl Terminal {
     }
 
     /// Change dimensions, reflowing the primary screen and its history.
+    ///
+    /// A shorter primary screen moves rows into history to keep the text below
+    /// the cursor, as long as the cursor's row stays on screen. The alternate
+    /// screen has no history and is cropped.
     pub fn resize(&mut self, rows: u16, columns: u16) {
         self.engine.set_report_geometry(
             rows.max(1),

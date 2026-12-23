@@ -10,6 +10,7 @@ fn resize(grid: &mut Grid, cols: u16, points: &[TrackedPoint]) -> ResizeOutcome 
             track: Some(points),
         },
         false,
+        &mut SavedRow::default(),
     )
 }
 
@@ -62,6 +63,7 @@ fn archived_rows_preserve_sparse_edits_and_styles_after_the_base_is_evicted() {
             track: None,
         },
         false,
+        &mut SavedRow::default(),
     );
     assert_eq!((grid.offset, grid.y), (2, 3));
     for (y, row) in expected.iter().enumerate() {
@@ -230,6 +232,7 @@ fn pending_cursor_follows_wide_glyph_and_narrow_alt_keeps_a_replacement() {
             track: None,
         },
         true,
+        &mut SavedRow::default(),
     );
     assert_eq!(alt.line(0)[0].c, char::REPLACEMENT_CHARACTER);
     assert_eq!(alt.line(0)[0].flags, 0);

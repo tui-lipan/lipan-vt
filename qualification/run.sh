@@ -12,6 +12,8 @@ if [[ ! -v TUI_LIPAN ]]; then
     fi
 fi
 git -C "$src" archive "$sha" crates/lipan-vt tests/fixtures/terminal-corpus | tar -xf - -C target
+# Fail if the declared difference no longer applies exactly.
+patch --quiet --fuzz=0 -d target -p1 < height-resize.patch
 # Cargo needs distinct package identities even when comparing the baseline to itself.
 manifest=target/crates/lipan-vt/Cargo.toml
 sed 's/^name = "lipan-vt"$/name = "reference"/' "$manifest" > "$manifest.tmp"

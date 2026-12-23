@@ -1947,10 +1947,10 @@ mod tests {
             prompt: None,
             track: Some(&[point]),
         };
-        let moved = grid.resize(&request, false);
+        let moved = grid.resize(&request, false, &mut Default::default());
         assert_eq!(moved.relocated, Some(vec![Some((0, 58))]));
         assert_eq!(grid.row(0).as_ref(), original.as_slice());
-        restored.resize(&request, false);
+        restored.resize(&request, false, &mut Default::default());
         assert_eq!(restored.row(0), grid.row(0));
     }
 }

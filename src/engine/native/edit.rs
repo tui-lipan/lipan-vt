@@ -859,7 +859,7 @@ impl State {
     pub(super) fn restore(&mut self) {
         let s = &mut self.screen;
         s.grid.x = s.saved.x.min(s.grid.cols - 1);
-        s.grid.y = s.saved.y.min(s.grid.rows - 1);
+        s.grid.y = s.saved.row.y.min(s.grid.rows - 1);
         s.grid.pending_wrap = s.saved.pending_wrap(s.grid.cols);
         s.pen = s.saved.pen.clone();
         s.charset = s.saved.charset;

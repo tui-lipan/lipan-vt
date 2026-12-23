@@ -139,7 +139,7 @@ fn shrinking_full_history_retains_the_newest_wrapped_text() {
         ],
     );
     assert_eq!(result.evicted, 4);
-    assert_eq!(result.relocated, Some(vec![None, Some((1, 2))]));
+    assert_eq!(result.relocated, Some(vec![Some((-1, 2)), Some((1, 2))]));
     assert_eq!(grid.offset, 4);
     assert_eq!(grid.history_size(), 4);
     assert_eq!(text(&grid, 0), "job6 ");

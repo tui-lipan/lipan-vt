@@ -82,16 +82,18 @@ stream order, including across reads that split an escape sequence.
 
 ### Upgrading from 0.4
 
-Types and signatures are unchanged. Hosts that pass `track` to a resize need to
-check their column handling:
+This affects hosts that pass `track` to a resize. `ResizeOutcome::relocated` now
+holds `(i64, u16)` for each point, and both numbers can be outside the grid:
 
-- A column in `ResizeOutcome::relocated` can now be at or above the number of
-  columns. It belongs to a point beside the text that has no cell left on its
-  line. Check the column before you index cells with it, and leave what you draw
-  there off screen.
-- Pass that column back unchanged at the next resize. The point returns to its
-  place beside the text once the screen is wide enough. 0.4 moved such a point
-  to the last column, where it could end up on the text.
+- A negative line fell off the top: -1 was right above the oldest retained line.
+  0.4 reported `None`. Use it to keep the lower rows of something taller than one
+  row, or treat it as gone. `None` now means that the row went off the bottom, or
+  that the point is on the alternate screen.
+- A column at or above the number of columns belongs to a point beside the text
+  that has no cell left on its line. Leave what you draw there off screen, and
+  pass the column back unchanged at the next resize. The point returns to its
+  place once the screen is wide enough. 0.4 moved such a point to the last
+  column, where it could end up on the text.
 - Coming from 0.4.0, tracked points also no longer change the text a resize
   keeps. A point on a blank row at the bottom is `None` if the rewrap needs that
   row for text.

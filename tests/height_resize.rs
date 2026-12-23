@@ -285,7 +285,10 @@ fn hosts_can_follow_points_and_evictions() {
         assert_eq!(out.evicted, evicted);
         // Line indices still hold after a height change, less the evictions.
         let (line, column) = match out.relocated {
-            Some(points) => points[0].expect("the row is retained"),
+            Some(points) => {
+                let (line, column) = points[0].expect("the row is not cut off");
+                (usize::try_from(line).expect("the row is retained"), column)
+            }
             None => (point.absolute_line - evicted, point.column),
         };
         let row = engine.row(line);
@@ -407,13 +410,14 @@ fn hosts_can_follow_points_and_prompts_through_a_shorter_wider_resize() {
         let relocated = out.relocated.expect("rows were joined");
         for (point, expected) in relocated.iter().zip(['t', 't']) {
             // A point may be evicted, but never left on other text.
-            if let Some((line, column)) = *point {
+            let (line, column) = point.expect("the row is not cut off");
+            if let Ok(line) = usize::try_from(line) {
                 let row = engine.row(line);
                 assert_eq!(row.cells()[usize::from(column)].character(), expected);
             }
         }
         if scrollback == 100 {
-            assert!(relocated.iter().all(Option::is_some));
+            assert!(relocated.iter().flatten().all(|&(line, _)| line >= 0));
         }
         // The anchor counts evicted rows. The cursor waits on the prompt's row.
         let anchor = out.prompt.expect("the prompt is retained");

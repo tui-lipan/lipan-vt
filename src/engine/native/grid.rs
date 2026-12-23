@@ -1811,11 +1811,11 @@ impl Grid {
             let y = top.saturating_sub(shrunk.evicted);
             self.offset = self.history.len().saturating_sub(y);
         }
-        let end = self.history.len() + self.rows;
+        let end = (self.history.len() + self.rows) as i64;
         let relocated = widened.relocated.map(|mut points| {
             for point in &mut points {
                 *point = point
-                    .and_then(|(y, x)| Some((y.checked_sub(shrunk.evicted)?, x)))
+                    .map(|(y, x)| (y - shrunk.evicted as i64, x))
                     .filter(|&(y, _)| y < end);
             }
             points

@@ -11,7 +11,7 @@ Use Rust 1.96 or later. Add the crate to your Cargo manifest.
 
 ```toml
 [dependencies]
-lipan-vt = "0.4.0"
+lipan-vt = "0.4.1"
 ```
 
 A single terminal retains incomplete sequences between calls.
@@ -79,6 +79,15 @@ Use `Terminal` for direct emulation. Hosts that need shell integration or
 ordered grid notifications can feed bytes to [`integration::NativeEngine`]
 with an [`integration::EngineObserver`]. The parser dispatches events in
 stream order, including across reads that split an escape sequence.
+
+### Upgrading from 0.4.0
+
+The API is unchanged. Hosts that pass `track` to a resize will see two changes:
+
+- Tracked points no longer change the text a resize keeps. 0.4.0 could push
+  the oldest text out of history to make room for a blank cell under a point.
+- A point beside the text stays on its line, up to the right margin. A point on
+  a blank row at the bottom is `None` if the rewrap needs that row for text.
 
 ### Upgrading from 0.3
 

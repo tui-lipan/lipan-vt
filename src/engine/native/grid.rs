@@ -1789,6 +1789,9 @@ impl Grid {
         self.predictor = None;
         let rows = usize::from(request.rows.max(1));
         let cols = usize::from(request.cols.max(1));
+        if !alternate && rows < self.rows && cols > self.cols {
+            return self.widen_then_shrink(request, saved);
+        }
         let mut prompt = request
             .prompt
             .filter(|p| !alternate && p.absolute_line < self.history.len() + self.rows);
@@ -1884,6 +1887,42 @@ impl Grid {
         ResizeOutcome {
             evicted,
             prompt,
+            relocated,
+        }
+    }
+
+    /// Join wrapped rows at the new width before the height decides which rows
+    /// fit. Dropping rows at the old width could cut text that has room.
+    fn widen_then_shrink(
+        &mut self,
+        request: &ResizeRequest<'_>,
+        saved: &mut SavedRow,
+    ) -> ResizeOutcome {
+        let rows = self.rows as u16;
+        let widened = self.resize(&ResizeRequest { rows, ..*request }, false, saved);
+        // The prompt is already erased, and a height change moves no text
+        // between rows. Only its evictions shift the positions found so far.
+        let shrunk = self.resize(
+            &ResizeRequest {
+                prompt: None,
+                track: None,
+                ..*request
+            },
+            false,
+            saved,
+        );
+        let end = self.history.len() + self.rows;
+        let relocated = widened.relocated.map(|mut points| {
+            for point in &mut points {
+                *point = point
+                    .and_then(|(y, x)| Some((y.checked_sub(shrunk.evicted)?, x)))
+                    .filter(|&(y, _)| y < end);
+            }
+            points
+        });
+        ResizeOutcome {
+            evicted: widened.evicted + shrunk.evicted,
+            prompt: widened.prompt,
             relocated,
         }
     }

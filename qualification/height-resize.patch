@@ -1,7 +1,8 @@
 Intended difference from the pinned reference: height changes.
 
 A shorter primary screen moves rows into history to keep text below the
-cursor, and the saved cursor moves with its text. See docs/architecture.md.
+cursor, and the saved cursor moves with its text. If the screen also gets
+wider, wrapped rows are joined first. See docs/architecture.md.
 This is a separate implementation of that rule for the reference. Every
 other behavior is still compared with the pinned revision as it was.
 
@@ -107,19 +108,43 @@ other behavior is still compared with the pinned revision as it was.
              cols: self.grid.cols,
              wrapped: self.grid.pending_wrap,
              pen: self.pen.clone(),
-@@ -897,6 +897,11 @@
+@@ -896,7 +896,34 @@
+         } else {
              (&mut s.screen, &mut s.other)
          };
-         let mut out = primary.grid.resize(&request, false);
-+        if primary.saved.cols != 0 {
-+            // Rows that have left history cannot come back.
-+            let oldest = -(primary.grid.history_size() as isize);
-+            primary.saved.y = (primary.saved.y + primary.grid.shift).max(oldest);
+-        let mut out = primary.grid.resize(&request, false);
++        // A shorter and wider screen joins wrapped rows before it drops any.
++        let (old_rows, old_cols) = (primary.grid.rows as u16, primary.grid.cols as u16);
++        let heights = if request.rows < old_rows && request.cols > old_cols {
++            vec![old_rows, request.rows]
++        } else {
++            vec![request.rows]
++        };
++        let mut evicted = 0;
++        let mut out = None;
++        for rows in heights {
++            let step = primary.grid.resize(
++                &ResizeRequest {
++                    rows,
++                    prompt: request.prompt.filter(|_| out.is_none()),
++                    ..request
++                },
++                false,
++            );
++            evicted += step.evicted;
++            out.get_or_insert(step);
++            if primary.saved.cols != 0 {
++                // Rows that have left history cannot come back.
++                let oldest = -(primary.grid.history_size() as isize);
++                primary.saved.y = (primary.saved.y + primary.grid.shift).max(oldest);
++            }
 +        }
++        let mut out = out.unwrap();
++        out.evicted = evicted;
          // A resize commits a provisional scroll without another feed.
          out.evicted += std::mem::take(&mut s.step.evicted);
          alt.grid.resize(&request, true);
-@@ -1022,7 +1027,7 @@
+@@ -1022,7 +1049,7 @@
          let saved = &self.state.screen.saved;
          (saved.cols != 0).then(|| ReplayPosition {
              point: GridPoint {

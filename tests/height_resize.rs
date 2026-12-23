@@ -312,3 +312,119 @@ fn a_cleared_prompt_leaves_nothing_to_scroll() {
     assert_eq!((out.evicted, out.prompt), (0, Some(prompt)));
     assert_eq!((engine.history_size(), engine.cursor().line), (0, 4));
 }
+
+/// A 60-column line that wraps over six rows of ten, below the cursor's row.
+const LONG: &str = "0123456789abcdefghij0123456789ABCDEFGHIJ0123456789klmnopqrst";
+
+#[test]
+fn a_shorter_and_wider_screen_joins_wrapped_rows_before_dropping_any() {
+    let input = format!("line-1\r\nline-2\r\n{LONG}\x1b[2;3H");
+    for read in [input.len(), 1] {
+        let mut term = Terminal::new(8, 10, 100);
+        for bytes in input.as_bytes().chunks(read) {
+            term.feed(bytes);
+        }
+        term.resize(4, 30);
+        let (a, b) = LONG.split_at(30);
+        assert_eq!(term.text(), format!("line-1\nline-2\n{a}\n{b}"));
+        assert_eq!((term.history_size(), at(&term)), (0, (1, 2)));
+        // One row fewer than the text needs: the top row scrolls.
+        term.resize(8, 10);
+        term.resize(3, 30);
+        assert_eq!(term.text(), format!("line-1\nline-2\n{a}\n{b}"));
+        assert_eq!((term.history_size(), at(&term)), (1, (0, 2)));
+        term.resize(8, 10);
+        assert_eq!(term.text().replace('\n', ""), format!("line-1line-2{LONG}"));
+    }
+}
+
+#[test]
+fn a_shorter_and_wider_resize_matches_widening_first() {
+    // Wrapped rows sit above and below the cursor, in history and on screen.
+    let lines = [LONG, "short", "", "界界界界界界界", LONG, "end"];
+    for cursor in 1..=8 {
+        for (rows, cols) in [(1, 11), (3, 13), (5, 25), (7, 80)] {
+            for limit in [0, 3, 100] {
+                let mut both = Terminal::new(8, 10, limit);
+                let input = format!("{}\x1b[{cursor};4H", lines.join("\r\n"));
+                both.feed(input.as_bytes());
+                let mut steps = Terminal::new(8, 10, limit);
+                steps.feed(input.as_bytes());
+                both.resize(rows, cols);
+                steps.resize(8, cols);
+                steps.resize(rows, cols);
+                let case = format!("cursor {cursor} to {rows}x{cols} limit {limit}");
+                assert_eq!(both.text(), steps.text(), "{case}");
+                assert_eq!(at(&both), at(&steps), "{case}");
+                assert_eq!(both.history_size(), steps.history_size(), "{case}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_shorter_and_wider_alternate_screen_is_still_cropped() {
+    let mut term = Terminal::new(8, 10, 100);
+    term.feed(format!("\x1b[?1049h\x1b[Hline-1\r\nline-2\r\n{LONG}\x1b[2;1H").as_bytes());
+    term.resize(4, 30);
+    assert_eq!(term.text(), "line-1\nline-2\n0123456789\nabcdefghij");
+}
+
+#[test]
+fn hosts_can_follow_points_and_prompts_through_a_shorter_wider_resize() {
+    // History holds the long line. The points are on its last character and
+    // on "tail", and the prompt is below them.
+    let input = format!("{LONG}\r\ntail\r\n\r\n\r\n\r\n\r\n\r\n$ typed");
+    let point = |absolute_line, column| TrackedPoint {
+        absolute_line,
+        column,
+        alt_screen: false,
+    };
+    for scrollback in [100, 6, 1] {
+        let mut engine = NativeEngine::new(EngineConfig {
+            rows: 8,
+            cols: 10,
+            scrollback,
+            default_cursor_style: EngineCursorStyle {
+                shape: EngineCursorShape::Block,
+                blinking: true,
+            },
+        });
+        engine.feed(input.as_bytes(), &mut Quiet);
+        let total = engine.history_size() + 8;
+        let gone = 13 - total;
+        let tail = 6 - gone;
+        let prompt = PromptAnchor {
+            absolute_line: 12 - gone,
+            column: 0,
+        };
+        let out = engine.resize(ResizeRequest {
+            rows: 4,
+            cols: 30,
+            prompt: Some(prompt),
+            track: Some(&[point(tail - 1, 9), point(tail, 0)]),
+        });
+        let relocated = out.relocated.expect("rows were joined");
+        for (point, expected) in relocated.iter().zip(['t', 't']) {
+            // A point may be evicted, but never left on other text.
+            if let Some((line, column)) = *point {
+                let row = engine.row(line);
+                assert_eq!(row.cells()[usize::from(column)].character(), expected);
+            }
+        }
+        if scrollback == 100 {
+            assert!(relocated.iter().all(Option::is_some));
+        }
+        // The anchor counts evicted rows. The cursor waits on the prompt's row.
+        let anchor = out.prompt.expect("the prompt is retained");
+        let cursor = engine.history_size() + engine.cursor().line as usize;
+        assert_eq!(anchor.absolute_line - out.evicted, cursor, "{scrollback}");
+        assert!(
+            engine
+                .row(cursor)
+                .cells()
+                .iter()
+                .all(|c| c.character() == ' ')
+        );
+    }
+}

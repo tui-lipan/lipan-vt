@@ -484,3 +484,66 @@ fn a_scrolled_back_view_stays_on_its_text_when_the_screen_gets_shorter_and_wider
         }
     }
 }
+
+#[test]
+fn scrolling_back_does_not_change_what_a_shorter_and_wider_resize_keeps() {
+    let prompt = |absolute_line| {
+        Some(PromptAnchor {
+            absolute_line,
+            column: 0,
+        })
+    };
+    // Each input leaves an empty row that continues a wrapped one, either
+    // erased by the program or cleared with the prompt.
+    let cases = [
+        (
+            "0123456789abcdefghijx\x08\x1b[K\r\nL3\r\nL4\r\nL5\r\nL6",
+            None,
+        ),
+        (
+            "0123456789abcdefghij$ prompt\r\n> c1\r\n> c2\r\n> c3\r\n> c4",
+            prompt(2),
+        ),
+    ];
+    for (input, prompt) in cases {
+        for scrollback in [10, 3] {
+            let resized = |offset| {
+                let mut engine = NativeEngine::new(EngineConfig {
+                    rows: 4,
+                    cols: 10,
+                    scrollback,
+                    default_cursor_style: EngineCursorStyle {
+                        shape: EngineCursorShape::Block,
+                        blinking: true,
+                    },
+                });
+                engine.feed(input.as_bytes(), &mut Quiet);
+                engine.scroll_display_to(offset);
+                let points = [(3, 0), (5, 1)].map(|(absolute_line, column)| TrackedPoint {
+                    absolute_line,
+                    column,
+                    alt_screen: false,
+                });
+                let out = engine.resize(ResizeRequest {
+                    rows: 2,
+                    cols: 20,
+                    prompt,
+                    track: Some(&points),
+                });
+                let rows: Vec<_> = (0..engine.history_size() + 2)
+                    .map(|y| {
+                        let row = engine.row(y);
+                        let text: String = row.cells().iter().map(|c| c.character()).collect();
+                        (text, row.wrapped())
+                    })
+                    .collect();
+                let anchor = out.prompt.map(|p| (p.absolute_line, p.column));
+                (rows, out.evicted, anchor, out.relocated)
+            };
+            let live = resized(0);
+            for offset in 1..=scrollback {
+                assert_eq!(resized(offset), live, "offset {offset}, limit {scrollback}");
+            }
+        }
+    }
+}

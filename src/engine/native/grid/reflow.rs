@@ -1037,7 +1037,7 @@ impl Grid {
         prompt: Option<PromptAnchor>,
         distance: usize,
         removed: usize,
-    ) -> ResizeOutcome {
+    ) -> (ResizeOutcome, usize) {
         let cols = usize::from(request.cols.max(1));
         let cursor = self.history.len() + self.y;
         let mut marks = vec![(
@@ -1161,8 +1161,9 @@ impl Grid {
         }
         let total = flow.next_row();
         let base = total.saturating_sub(self.rows);
+        let top = flow.top.max(flow.evicted);
         if self.offset != 0 {
-            self.offset = base.saturating_sub(flow.top.max(flow.evicted));
+            self.offset = base.saturating_sub(top);
         }
         let mut new_history = flow.output;
         let start = new_history.len().saturating_sub(self.rows);
@@ -1193,11 +1194,12 @@ impl Grid {
                 *point = point.and_then(|(y, x)| Some((y.checked_sub(flow.evicted)?, x)));
             }
         }
-        ResizeOutcome {
+        let outcome = ResizeOutcome {
             evicted: flow.evicted,
             prompt: flow.prompt,
             relocated: flow.images,
-        }
+        };
+        (outcome, top - flow.evicted)
     }
 }
 

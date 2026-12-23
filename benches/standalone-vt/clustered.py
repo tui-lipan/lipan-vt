@@ -137,12 +137,20 @@ def check_states(name, rows, expected, rotations):
 
 
 def summarize(name, rows):
-    """Reduce samples to medians and within-pair changes, one row per case."""
-    values = {}
+    """Reduce samples to medians and within-pair changes, one row per case.
+
+    The two last columns split the change by which binary ran first. If they
+    disagree, position in the pair matters and the pooled median is less certain.
+    """
+    values, first = {}, {}
     for row in rows:
+        first.setdefault((row["case"], row["rotation"]), row["binary"])
         values.setdefault(row["case"], {}).setdefault(row["binary"], {})[row["rotation"]] = float(row["value"])
     for case, sides in values.items():
         pairs = [(old, sides["candidate"][rotation]) for rotation, old in sides["baseline"].items()]
+        by_first = {"baseline": [], "candidate": []}
+        for rotation, old in sides["baseline"].items():
+            by_first[first[case, rotation]].append(sides["candidate"][rotation] - old)
         yield [
             name, case, "ns/write", len(pairs),
             f"{statistics.median(old for old, _ in pairs):.3f}",
@@ -151,6 +159,7 @@ def summarize(name, rows):
             f"{statistics.median((new / old - 1) * 100 for old, new in pairs):+.2f}",
             sum(new > old for old, new in pairs),
             sum(new == old for old, new in pairs),
+            *(f"{statistics.median(changes):+.3f}" for changes in by_first.values()),
         ]
 
 
@@ -228,7 +237,8 @@ def main():
         check_states(name, rows, expected, args.rotations)
         summary.extend(summarize(name, rows))
     header = ["pair", "case", "unit", "pairs", "baseline_median", "candidate_median",
-              "median_change_ns", "median_change_pct", "slower_pairs", "tied_pairs"]
+              "median_change_ns", "median_change_pct", "slower_pairs", "tied_pairs",
+              "change_ns_baseline_first", "change_ns_candidate_first"]
     run.write_tsv(args.out_dir / "summary.tsv", header, summary)
     for row in [header, *summary]:
         print(*row, sep="\t")

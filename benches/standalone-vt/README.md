@@ -102,7 +102,8 @@ styled cells and cursor must match the unsplit case and the published states.
 The case stays outside `run.py` to keep four-engine results comparable.
 Pass `--paired` to `slim.py` to include it when both binaries support it.
 
-`summary.tsv` has medians, the median within-pair change and the number of slower pairs.
+`summary.tsv` has medians, the median within-pair change, the number of slower pairs
+and the change split by which binary ran first. If the split disagrees, report it.
 `environment.tsv` records the host, revisions, overlaid files and binary hashes.
 Use at least 24 rotations for reported numbers. The default 200 rotations take
 4,800 short processes. The [workflow](../../.github/workflows/clustered-writes.yml)

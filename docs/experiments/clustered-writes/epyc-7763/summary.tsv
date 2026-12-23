@@ -1,13 +1,13 @@
-pair	case	unit	pairs	baseline_median	candidate_median	median_change_ns	median_change_pct	slower_pairs	tied_pairs
-release	latency lat-ascii-1b	ns/write	200	31.195	21.050	-9.685	-31.33	0	0
-release	latency lat-cjk-3b	ns/write	200	39.890	29.300	-9.895	-25.37	5	0
-release	latency lat-emoji-cluster	ns/write	200	165.140	172.175	+6.180	+3.66	141	0
-release	latency lat-emoji-fragmented	ns/write	200	101.245	107.680	+6.695	+6.67	194	0
-original	latency lat-ascii-1b	ns/write	200	31.190	21.070	-9.910	-31.56	2	0
-original	latency lat-cjk-3b	ns/write	200	39.775	29.105	-9.790	-25.26	5	0
-original	latency lat-emoji-cluster	ns/write	200	164.765	170.140	+5.945	+3.58	139	0
-original	latency lat-emoji-fragmented	ns/write	200	101.190	107.370	+5.925	+5.91	189	0
-current	latency lat-ascii-1b	ns/write	200	21.140	21.255	+0.030	+0.14	101	1
-current	latency lat-cjk-3b	ns/write	200	29.280	29.370	+0.015	+0.05	101	0
-current	latency lat-emoji-cluster	ns/write	200	172.415	169.450	-4.135	-2.34	74	0
-current	latency lat-emoji-fragmented	ns/write	200	107.785	113.400	+5.710	+5.30	186	0
+pair	case	unit	pairs	baseline_median	candidate_median	median_change_ns	median_change_pct	slower_pairs	tied_pairs	change_ns_baseline_first	change_ns_candidate_first
+release	latency lat-ascii-1b	ns/write	200	31.195	21.050	-9.685	-31.33	0	0	-8.150	-11.955
+release	latency lat-cjk-3b	ns/write	200	39.890	29.300	-9.895	-25.37	5	0	-10.260	-9.745
+release	latency lat-emoji-cluster	ns/write	200	165.140	172.175	+6.180	+3.66	141	0	-0.640	+15.510
+release	latency lat-emoji-fragmented	ns/write	200	101.245	107.680	+6.695	+6.67	194	0	+6.580	+6.750
+original	latency lat-ascii-1b	ns/write	200	31.190	21.070	-9.910	-31.56	2	0	-7.550	-11.400
+original	latency lat-cjk-3b	ns/write	200	39.775	29.105	-9.790	-25.26	5	0	-9.725	-9.910
+original	latency lat-emoji-cluster	ns/write	200	164.765	170.140	+5.945	+3.58	139	0	-0.130	+10.380
+original	latency lat-emoji-fragmented	ns/write	200	101.190	107.370	+5.925	+5.91	189	0	+5.620	+6.295
+current	latency lat-ascii-1b	ns/write	200	21.140	21.255	+0.030	+0.14	101	1	+0.090	-0.020
+current	latency lat-cjk-3b	ns/write	200	29.280	29.370	+0.015	+0.05	101	0	+0.255	-0.240
+current	latency lat-emoji-cluster	ns/write	200	172.415	169.450	-4.135	-2.34	74	0	-9.475	+3.035
+current	latency lat-emoji-fragmented	ns/write	200	107.785	113.400	+5.710	+5.30	186	0	+5.615	+5.875

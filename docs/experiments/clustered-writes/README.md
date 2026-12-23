@@ -32,12 +32,11 @@ outside the batch timer. This measures neither a PTY nor tail latency.
 ## Second processor
 
 Hosted runs on 23 December 2026 repeated the comparison and added a
-fragmented case. The [EPYC 7763](epyc-7763/) is Zen 3. The [EPYC 9V45](epyc-9v45/)
-is Zen 5 like the Ryzen, so it adds a machine but not a different core design.
-The first hosted run got the 9V45. We reran the same commit for another
-processor model, whatever the timings, and got the 7763 next. Each cell is the
-median of 200 within-pair changes, with the number of slower pairs. Tables
-list medians and raw samples.
+fragmented case. The first ran on an [EPYC 9V45](epyc-9v45/), which shares
+the Zen 5 generation with the Ryzen. We reran the same commit once to sample
+an older generation and got an [EPYC 7763](epyc-7763/), which is Zen 3.
+Both runs are kept. Each cell is the median of 200 within-pair changes, with the
+number of slower pairs. The linked directories hold medians and raw samples.
 
 | Released adapters, 0.2.0 → 0.2.1 | EPYC 7763 | EPYC 9V45 |
 | --- | ---: | ---: |
@@ -46,12 +45,20 @@ list medians and raw samples.
 | ASCII, one byte | −9.69 ns, −31.33% (0) | −4.74 ns, −28.89% (3) |
 | Han, three bytes | −9.90 ns, −25.37% (5) | −3.50 ns, −16.69% (7) |
 
-The loss reproduces on both, and with the original adapter on both binaries.
-So do the ASCII and Han gains. Fragmented input loses more in relative terms.
-It splits the 4,000 writes into 12,710 reads, so a cluster pays the cost more than once.
+Whole clusters on the 7763 depend on order. Whichever binary runs first in a
+pair is slower there, so the change is −0.64 ns with the baseline first and
++15.51 ns with the candidate first. Order is balanced and the two average
++7.44 ns, which supports the direction but not a precise size. The fragmented
+case (+6.58 and +6.75 ns) and the 9V45 show little of this effect.
 
-The checkout after 0.2.1 replaced the host callbacks. Against 0.2.1 it leaves
-ASCII and Han level (at most +0.53%) and whole clusters level or faster (−2.34% and −0.17%).
+The loss also appears on both with the original adapter on both binaries. On the
+Ryzen that adapter made the loss larger. Here it did not, which again points to
+binary layout. The ASCII and Han gains hold. Fragmented input splits the
+4,000 writes into 12,710 reads, so a cluster pays the cost more than once.
+
+The checkout measured after 0.2.1 has the engine source of 0.3.0. Against 0.2.1
+it leaves ASCII and Han level (at most +0.53%) and whole clusters level on the 9V45.
+On the 7763 whole clusters are faster by 2.34%, with the same order effect.
 Fragmented clusters cost another 5.71 ns (+5.30%, 186 slower) on the 7763 and
 1.09 ns (+1.89%, 140 slower) on the 9V45. We have not isolated the cause.
 

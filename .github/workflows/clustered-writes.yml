@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       rotations:
-        description: Process pairs per case, an even number of at least 24
+        description: Process pairs per case, an even number. Report 24 or more
         type: number
         default: 200
   # Run branches that change the study, before their results are merged.
@@ -32,14 +32,15 @@ jobs:
           cargo test --locked --manifest-path benches/standalone-vt/Cargo.toml
           -p standalone-vt-common -p bench-lipan
       - name: Alternate the paired binaries on one logical CPU
+        id: study
         env:
-          ROTATIONS: ${{ inputs.rotations || 200 }}
+          ROTATIONS: ${{ inputs.rotations }}
         run: >-
           python3 benches/standalone-vt/clustered.py
-          --rotations "$ROTATIONS" --out-dir target/clustered-writes
+          --rotations "${ROTATIONS:-200}" --out-dir target/clustered-writes
       - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.study.outcome != 'skipped' }}
         with:
-          name: clustered-writes-${{ github.sha }}
+          name: clustered-writes-${{ github.sha }}-${{ github.run_attempt }}
           path: target/clustered-writes/
           if-no-files-found: error

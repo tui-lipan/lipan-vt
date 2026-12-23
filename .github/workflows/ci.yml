@@ -1,11 +1,16 @@
 name: CI
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_call:
 permissions:
   contents: read
+# A new commit replaces the previous run of its pull request. Runs on main
+# and release tags have a group of their own and always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   test:
     strategy:

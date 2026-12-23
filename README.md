@@ -11,7 +11,7 @@ Use Rust 1.96 or later. Add the crate to your Cargo manifest.
 
 ```toml
 [dependencies]
-lipan-vt = "0.3.0"
+lipan-vt = "0.4.0"
 ```
 
 A single terminal retains incomplete sequences between calls.
@@ -80,15 +80,20 @@ ordered grid notifications can feed bytes to [`integration::NativeEngine`]
 with an [`integration::EngineObserver`]. The parser dispatches events in
 stream order, including across reads that split an escape sequence.
 
-### Upgrading from 0.3.0
+### Upgrading from 0.3
 
-The API is unchanged. Making the primary screen shorter now keeps text below
-the cursor by moving rows from the top into history. 0.3.0 dropped that text.
+The API is unchanged, but a resize keeps more text on the primary screen:
+
+- A shorter screen moves rows from the top into history to keep text below the
+  cursor. 0.3 dropped that text. Only rows above the cursor can move, so a
+  cursor near the top can still cost the last rows.
+- A screen that gets shorter and wider at once keeps wrapped text that fits at
+  the new width.
+- The DECSC position follows its row into and out of history.
+
 After such a resize `history_size()` can be larger and the cursor row smaller
-than before. A screen that gets shorter and wider at once keeps wrapped text
-that fits at the new width. Read both values again after every resize. The DECSC position now follows
-rows into and out of history. Hosts that placed the cursor on the last row
-before a resize to protect the text below it no longer need to.
+than before. Read both again after every resize. A program that redraws the
+primary screen without marking its prompt can leave more old rows in history.
 
 ### Upgrading from 0.2
 

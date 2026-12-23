@@ -29,6 +29,39 @@ variation selector. Every 31st write is CRLF. Each other write contains
 one complete cluster. The per-call timer pass and grid conversion are
 outside the batch timer. This measures neither a PTY nor tail latency.
 
+## Second processor
+
+Hosted runs on 23 December 2026 repeated the comparison and added a
+fragmented case. The [EPYC 7763](epyc-7763/) is Zen 3. The [EPYC 9V45](epyc-9v45/)
+is Zen 5 like the Ryzen, so it adds a machine but not a different core design.
+The first hosted run got the 9V45. We reran the same commit for another
+processor model, whatever the timings, and got the 7763 next. Each cell is the
+median of 200 within-pair changes, with the number of slower pairs. Tables
+list medians and raw samples.
+
+| Released adapters, 0.2.0 → 0.2.1 | EPYC 7763 | EPYC 9V45 |
+| --- | ---: | ---: |
+| Emoji, one cluster per write | +6.18 ns, +3.66% (141) | +3.11 ns, +3.73% (174) |
+| Emoji, fragmented, per read | +6.70 ns, +6.67% (194) | +5.15 ns, +9.92% (197) |
+| ASCII, one byte | −9.69 ns, −31.33% (0) | −4.74 ns, −28.89% (3) |
+| Han, three bytes | −9.90 ns, −25.37% (5) | −3.50 ns, −16.69% (7) |
+
+The loss reproduces on both, and with the original adapter on both binaries.
+So do the ASCII and Han gains. Fragmented input loses more in relative terms.
+It splits the 4,000 writes into 12,710 reads, so a cluster pays the cost more than once.
+
+The checkout after 0.2.1 replaced the host callbacks. Against 0.2.1 it leaves
+ASCII and Han level (at most +0.53%) and whole clusters level or faster (−2.34% and −0.17%).
+Fragmented clusters cost another 5.71 ns (+5.30%, 186 slower) on the 7763 and
+1.09 ns (+1.89%, 140 slower) on the 9V45. We have not isolated the cause.
+
+Every sample matched the published text, styled viewport and cursor. Fragmented
+input reached the same state as whole clusters. The parser stays unchanged.
+The cost is a few nanoseconds per read and no candidate has recovered it across
+builds without giving up part of the gains. These runs did not repeat the two probes.
+Hosted machines are shared and their frequency policy is not visible.
+The fragmented case has not been timed on the Ryzen.
+
 ## Tradeoff
 
 0.2.1 specializes one-byte ASCII and three-byte Han writes before

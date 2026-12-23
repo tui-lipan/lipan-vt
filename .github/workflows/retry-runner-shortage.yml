@@ -2,6 +2,8 @@ name: Retry runner shortages
 # GitHub cancels a job that waits too long for a hosted runner. That fails a
 # run on main, or a release, for nothing in the change. Rerun the failed jobs
 # if every failure in the run has this cause, up to five attempts in all.
+# Pull requests are left out: rerunning an old commit there would cancel the
+# run of a newer one.
 # `workflow_run` uses this file from main and never runs the checked code.
 on:
   workflow_run:
@@ -14,7 +16,9 @@ concurrency:
   group: retry-runner-shortage-${{ github.event.workflow_run.id }}
 jobs:
   retry:
-    if: contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -31,10 +35,13 @@ jobs:
               | [.id, (.runner_id // 0), (.steps | length)] | @tsv')
           test -n "$failed" || { echo "No failed job"; exit 0; }
           while read -r job runner steps; do
+            starved=false
             # A job that ran could print the same message itself.
-            starved=$(gh api "$REPO/check-runs/$job/annotations" \
-              --jq 'any(.[]; .message | contains("was not acquired by Runner"))')
-            if [[ $runner != 0 || $steps != 0 || $starved != true ]]; then
+            if [[ $runner == 0 && $steps == 0 ]]; then
+              starved=$(gh api "$REPO/check-runs/$job/annotations" \
+                --jq 'any(.[]; .message // "" | contains("was not acquired by Runner"))')
+            fi
+            if [[ $starved != true ]]; then
               echo "Job $job failed for another reason"
               exit 0
             fi

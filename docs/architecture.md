@@ -39,6 +39,29 @@ flushes pending grid changes and calls `EngineObserver::anchor` at that
 position in the stream. See the [0.2 migration guide](../README.md#upgrading-from-02)
 for the changes to host callbacks and replay.
 
+### Height changes
+
+A shorter primary screen keeps text below the cursor. Inline programs such as
+fzf rest the cursor above their list and redraw with relative moves. If the
+terminal drops the list, the move down stops at the last row and the move
+back up overwrites earlier output. `Grid::resize` therefore scrolls rows into
+history while the cursor row stays on screen. Rows without text are dropped
+first, even if colored, because `CSI J` fills the screen below a prompt with them.
+kitty, Ghostty, foot and WezTerm also keep this text. xterm, VTE, Alacritty and
+tmux drop it. The saved cursor moves with its text because inline menus
+redraw from DECRC. It forgets rows that have left history.
+
+This has a cost. A program whose first line scrolls into history can no longer
+reach it. A multi-line prompt with the cursor in the middle then leaves a
+copy of that line when it redraws, if the screen is shorter than the prompt.
+Hosts avoid this by passing a `PromptAnchor`. Full-screen programs on the
+primary screen can leave parts of old frames in history.
+
+The [height tests](../tests/height_resize.rs) cover both screens.
+
+The pinned reference drops the text. [Qualification](../qualification/) applies
+this rule to it as a declared patch and compares everything else unchanged.
+
 ### Optional capabilities
 
 * The [browser example](../web/) runs the same crate with a separate binding

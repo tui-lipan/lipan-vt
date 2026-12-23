@@ -1,6 +1,6 @@
 # Parser qualification
 
-Run from the project root on Linux or macOS with Git, Bash, tar, sed and Rust.
+Run from the project root on Linux or macOS with Git, Bash, tar, sed, patch and Rust.
 
 ```sh
 ./qualification/run.sh 2000
@@ -9,9 +9,17 @@ Run from the project root on Linux or macOS with Git, Bash, tar, sed and Rust.
 The script fetches the pinned tui-lipan commit
 `9ebf3c3d336835adc4c13b026de904a9fc45effe` and extracts its engine and corpus
 under `qualification/target`. Set `TUI_LIPAN` to an absolute path to a local
-checkout containing that commit to skip fetching. The only change to the
-reference package is its Cargo name. Neither the old engine nor its parser
-enters the main crate's dependency graph.
+checkout containing that commit to skip fetching. The reference changes in
+two ways: its Cargo name, and [height-resize.patch](height-resize.patch). Neither
+the old engine nor its parser enters the main crate's dependency graph.
+
+The patch declares an intended difference. The pinned engine drops text below
+the cursor when the primary screen gets shorter, and the candidate
+[keeps it](../docs/architecture.md#height-changes). The patch implements that rule
+separately in the reference, so resizes stay in the comparison. Without it, 1 of
+81 corpus schedules and 134 of 2,000 generated streams diverge. Because the
+expected result now comes from this project, the [height tests](../tests/height_resize.rs)
+and not this comparison are the evidence for the rule itself.
 
 Each of the 27 recorded or handwritten streams is fed to both versions in
 batches, one byte at a time and with seeded 1–31 byte splits. Both engines get

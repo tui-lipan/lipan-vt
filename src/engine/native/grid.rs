@@ -184,6 +184,35 @@ impl Cached {
     }
 }
 
+/// Row of a saved cursor. `above` counts how far its text has moved into
+/// history, so growing the screen again finds the same text. It never exceeds
+/// the retained history. Text that has left history cannot come back.
+#[derive(Clone, Copy, Default)]
+pub(super) struct SavedRow {
+    pub(super) y: usize,
+    above: usize,
+}
+
+impl SavedRow {
+    pub(super) fn new(y: usize) -> Self {
+        Self { y, above: 0 }
+    }
+
+    fn scroll(&mut self, count: usize) {
+        self.above += count.saturating_sub(self.y);
+        self.y = self.y.saturating_sub(count);
+    }
+
+    fn pull(&mut self, count: usize) {
+        self.y += count.saturating_sub(self.above);
+        self.above = self.above.saturating_sub(count);
+    }
+
+    pub(super) fn retain(&mut self, history: usize) {
+        self.above = self.above.min(history);
+    }
+}
+
 impl Line {
     fn new(cols: usize) -> Self {
         Self {
@@ -232,6 +261,20 @@ impl Line {
         }
         self.cached = None;
         &mut self.cells
+    }
+
+    /// Whether any cell shows a character, including a combining mark on a
+    /// space. Colored blanks alone do not count.
+    fn has_text(&self) -> bool {
+        match &self.cached {
+            Some(record) if record.deferred.is_some() => {
+                record.text.bytes().iter().any(|&b| b != b' ')
+            }
+            _ => self
+                .cells
+                .iter()
+                .any(|cell| cell.c != ' ' || !cell.combining().is_empty()),
+        }
     }
 
     fn detach_wrap(&mut self) {
@@ -1735,7 +1778,14 @@ impl Grid {
         old
     }
 
-    pub(super) fn resize(&mut self, request: &ResizeRequest<'_>, alternate: bool) -> ResizeOutcome {
+    /// Resize the grid. `saved` is the DECSC position, which stays with the
+    /// primary screen's text when rows move to or from history.
+    pub(super) fn resize(
+        &mut self,
+        request: &ResizeRequest<'_>,
+        alternate: bool,
+        saved: &mut SavedRow,
+    ) -> ResizeOutcome {
         self.predictor = None;
         let rows = usize::from(request.rows.max(1));
         let cols = usize::from(request.cols.max(1));
@@ -1758,10 +1808,23 @@ impl Grid {
             }
             self.prefix.len = self.prefix.len.min(self.history.len());
             self.y += pull;
+            if !alternate {
+                saved.pull(pull);
+            }
             self.offset = self.offset.saturating_sub(pull);
             self.live.resize_with(rows, || Line::new(self.cols));
         } else if rows < self.rows {
-            let scroll = (self.y + 1).saturating_sub(rows);
+            let mut scroll = (self.y + 1).saturating_sub(rows);
+            if !alternate {
+                // Text can sit below the cursor, such as the list of an inline
+                // picker. Drop the rows without text under it first, then move
+                // rows into history while the cursor's own row stays on screen.
+                // The alternate screen has no history and is only cropped.
+                let used = self.live.iter().rposition(Line::has_text);
+                let below = used.map_or(0, |y| (y + 1).saturating_sub(rows));
+                scroll = scroll.max(below.min(self.y));
+                saved.scroll(scroll);
+            }
             evicted = self.scroll_up(0, self.rows, scroll, &Cell::default());
             self.y -= scroll;
             self.live.truncate(rows);
@@ -1814,6 +1877,9 @@ impl Grid {
                 self.x = self.x.min(cols - 1);
             }
             self.cols = cols;
+        }
+        if !alternate {
+            saved.retain(self.history.len());
         }
         ResizeOutcome {
             evicted,

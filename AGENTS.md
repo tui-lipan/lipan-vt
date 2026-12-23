@@ -30,7 +30,7 @@ have separate manifests and lockfiles.
 | When changing | Check |
 | --- | --- |
 | Parsing, fast paths or replies | Compare whole and fragmented input in [streams](tests/streams.rs). Use `feed_with` to capture replies. `feed` discards them. |
-| Unicode or resize | Exercise the [occupied margin](tests/wide_margin.rs), [width recovery](tests/width_recovery.rs), [joined emoji](tests/emoji_margin.rs) and [fragmented Han text](tests/han_fragments.rs) as applicable. Check wraps and spacer cells as well as text. |
+| Unicode or resize | Exercise the [occupied margin](tests/wide_margin.rs), [width recovery](tests/width_recovery.rs), [joined emoji](tests/emoji_margin.rs) and [fragmented Han text](tests/han_fragments.rs) as applicable. For height changes check [retained rows and both cursors](tests/height_resize.rs). Check wraps and spacer cells as well as text. |
 | History, reflow or snapshots | Check [rollover](tests/rollover.rs) and [restoration](tests/restoration.rs) for retained order, styles and links. |
 | Parser or grid behavior | Run `./qualification/run.sh 2000` against the pinned reference. See [qualification](qualification/README.md) for a local reference checkout and fragmentation fuzzing. Reduce discrepancies to public regression tests. |
 | Host callbacks or replay | Check the [observer contract](src/integration.rs) and the affected tui-lipan consumer. For Rozi, use the [historical isolation example](docs/rozi.md#reproduce) with current revisions. Verify both CLI and desktop lockfiles resolve the candidate. |
